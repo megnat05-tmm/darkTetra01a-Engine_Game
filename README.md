@@ -14,15 +14,26 @@ Open `http://localhost:8000/`. If `index.html` is opened directly as a `file://`
 
 ## Controls and prototype rules
 
-- Player 1 and Player 2 take turns locally on the same screen.
+- **Opponent** defaults to CPU. Choose **Local player** for pass-and-play on the same screen.
 - Click a lit cell in the active player's cube to spawn and launch a seed. Seeds can only spawn in the active player's cube. The cube has a 3×3 footprint and Shramm tower layers Z0–Z_Shramm_Max (Z3 here).
 - Each launch creates a seeded 26-segment trajectory using the 26 neighboring lattice directions. A segment-vs-AABB ray test checks the actual opposing cube volume.
-- A hit scores one point; a miss scores nothing. Either result passes the turn. First player to three hits wins.
+- A hit scores one point; a miss scores nothing. Either result passes the turn. First to ten hits wins.
 - **Rarefact veil** obscures the rendered field, paths, and cubes. It does not participate in or modify hit testing.
 - Drag the main canvas to orbit around the active player's cube; scroll to zoom. **Focus my cube** and **Full field** are quick view controls. The separate overview always shows both cubes and the complete radial field.
 - **Reset match** starts a fresh deterministic match. The seed derives from turn number and launch cell.
 
-These are explicit prototype rules, not rules inferred from the source game. There is no backend, networking, or persistent match state.
+The CPU uses a seeded, legal cube cell and the same shot resolver as a human; it waits briefly between turns. These are explicit prototype rules, not rules inferred from the source game.
+
+## sdphCache
+
+The browser stores derived path data in `localStorage` under the exact key `sdphCache`. Version 1 keeps up to 128 deterministic shot records, indexed by turn/player/cell:
+
+- `theta` contains 26 azimuth/elevation pairs (radians) for each trajectory.
+- `graphTurnbasis` contains the 26-neighbor direction index for each path segment, the quantized path vertices, seed, launch cell, and collision result.
+
+The cache survives reloads on the same origin; a repeated shot reuses its saved values. Match scores and whose turn it is are not persisted. A cache-status line reports counts and storage errors; if browser storage is unavailable, the current game remains playable with an in-memory cache.
+
+This prototype has no multiplayer queue, backend, or online matchmaking. The CPU and local-player modes are the only opponents.
 
 ## Draco field data
 

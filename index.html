@@ -12,8 +12,8 @@
       --muted: #9baac9;
       --panel: rgba(14, 22, 43, .9);
       --line: rgba(133, 166, 230, .2);
-      --cyan: #51dfc7;
-      --pink: #bd7cff;
+      --teal: #51dfc7;
+      --purple: #bd7cff;
       --green: #57e4c4;
       --amber: #ffcf69;
     }
@@ -34,7 +34,7 @@
     main { max-width: 1540px; margin: 0 auto; }
     .eyebrow {
       margin: 0 0 5px;
-      color: var(--cyan);
+      color: var(--teal);
       font: 700 11px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace;
       letter-spacing: .18em;
       text-transform: uppercase;
@@ -88,6 +88,24 @@
     .buttons { display: flex; flex-wrap: wrap; gap: 9px; }
     .camera-controls { display: flex; flex-wrap: wrap; gap: 7px; }
     .camera-controls button { min-height: 34px; padding: 5px 10px; font-size: 12px; }
+    .mode-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    select {
+      min-height: 38px;
+      padding: 6px 10px;
+      color: var(--ink);
+      border: 1px solid rgba(133, 166, 230, .34);
+      border-radius: 9px;
+      background: #17213a;
+      font: inherit;
+    }
 
     button {
       min-height: 40px;
@@ -101,8 +119,8 @@
       cursor: pointer;
     }
 
-    button:hover { border-color: var(--cyan); background: rgba(49, 77, 124, .78); }
-    button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+    button:hover { border-color: var(--teal); background: rgba(49, 77, 124, .78); }
+    button:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
     button[aria-pressed="true"] { border-color: var(--amber); color: var(--amber); }
 
     .scoreboard {
@@ -117,14 +135,14 @@
     .player { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .player:last-child { justify-content: flex-end; text-align: right; }
     .player-name { font-weight: 800; letter-spacing: .06em; }
-    .player-name.p1 { color: var(--pink); }
-    .player-name.p2 { color: var(--cyan); }
+    .player-name.p1 { color: var(--purple); }
+    .player-name.p2 { color: var(--teal); }
     .player-score { color: white; font-size: 21px; font-weight: 800; }
     .versus { color: var(--muted); font: 700 11px ui-monospace, SFMono-Regular, Consolas, monospace; }
     .pip-row { display: flex; gap: 4px; }
     .pip { width: 7px; height: 7px; border-radius: 50%; background: rgba(173, 190, 225, .2); }
-    .pip.filled.p1 { background: var(--pink); box-shadow: 0 0 9px var(--pink); }
-    .pip.filled.p2 { background: var(--cyan); box-shadow: 0 0 9px var(--cyan); }
+    .pip.filled.p1 { background: var(--purple); box-shadow: 0 0 9px var(--purple); }
+    .pip.filled.p2 { background: var(--teal); box-shadow: 0 0 9px var(--teal); }
 
     .arena-frame {
       overflow: auto;
@@ -179,8 +197,13 @@
 
     .rules strong { display: block; margin-bottom: 3px; color: var(--ink); }
     .rules p { margin: 0; }
-    #asset-status { margin: 10px 2px 0; color: var(--muted); font: 11px ui-monospace, SFMono-Regular, Consolas, monospace; }
-    #asset-status.error { color: var(--amber); }
+    #asset-status, #cache-status {
+      margin: 10px 2px 0;
+      color: var(--muted);
+      font: 11px ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+
+    #asset-status.error, #cache-status.error { color: var(--amber); }
 
     @media (max-width: 720px) {
       header { align-items: flex-start; flex-direction: column; }
@@ -209,6 +232,12 @@
         <p id="turn-detail">Click a cell in your cube to spawn and launch a 26-DVI seed. Drag to orbit; scroll to zoom.</p>
       </div>
       <div class="buttons">
+        <label class="mode-control" for="opponent-mode">Opponent
+          <select id="opponent-mode">
+            <option value="cpu" selected>CPU (default)</option>
+            <option value="local">Local player</option>
+          </select>
+        </label>
         <button id="veil-button" type="button" aria-pressed="false">Rarefact veil: off</button>
         <div class="camera-controls" aria-label="View controls">
           <button id="focus-button" type="button">Focus my cube</button>
@@ -220,15 +249,15 @@
 
     <section class="scoreboard" aria-label="Match score">
       <div class="player">
-        <span class="player-name p1">PLAYER 1</span>
+        <span class="player-name p1" id="player-name-0">YOU</span>
         <span class="player-score" id="score-0">0</span>
         <span class="pip-row" id="pips-0" aria-label="Player 1 hits"></span>
       </div>
-      <span class="versus">FIRST TO 3 HITS</span>
+      <span class="versus">FIRST TO 10 HITS</span>
       <div class="player">
         <span class="pip-row" id="pips-1" aria-label="Player 2 hits"></span>
         <span class="player-score" id="score-1">0</span>
-        <span class="player-name p2">PLAYER 2</span>
+        <span class="player-name p2" id="player-name-1">CPU</span>
       </div>
     </section>
 
@@ -241,11 +270,12 @@
     </figure>
 
     <section class="rules" aria-label="Prototype rules">
-      <p><strong>Take a turn</strong>Local pass-and-play. Seeds spawn only in the active player's cube; every attempt passes the turn.</p>
+      <p><strong>Take a turn</strong>Play the CPU opponent by default or choose local hot-seat. Seeds spawn only in the active player's cube.</p>
       <p><strong>Shramm tower</strong>Each cube has clickable cells at Z<sub>0</sub> through Z<sub>Shramm&nbsp;Max</sub> (Z<sub>3</sub> in this prototype).</p>
-      <p><strong>Path &amp; rarefact</strong>26-DVI lattice trajectories are ray-tested against the opposing cube. Rarefact fog hides the view only; it never changes a hit.</p>
+      <p><strong>Path &amp; rarefact</strong>26-DVI trajectories are ray-tested against the opposing cube. Rarefact fog hides the view only; it never changes a hit.</p>
     </section>
     <p id="asset-status" role="status">Loading Draco-derived x/z samples…</p>
+    <p id="cache-status" role="status">sdphCache · loading local θ and graph-turnbasis records…</p>
   </main>
 
   <script>
@@ -256,7 +286,10 @@
       const HEIGHT = 820;
       const GRID = 3;
       const SHRamm_MAX = 3;
-      const HITS_TO_WIN = 3;
+      const HITS_TO_WIN = 10;
+      const SDPH_CACHE_KEY = 'sdphCache';
+      const SDPH_CACHE_VERSION = 1;
+      const SDPH_CACHE_LIMIT = 128;
       const CUBE_HALF = 1.35;
       const FIELD = { cx: WIDTH / 2, cy: HEIGHT / 2, rx: 620, ry: 330 };
       const OVERVIEW = { width: 720, height: 240, cx: 360, cy: 120, rx: 320, ry: 96 };
@@ -268,7 +301,9 @@
       const status = document.getElementById('turn-label');
       const detail = document.getElementById('turn-detail');
       const assetStatus = document.getElementById('asset-status');
+      const cacheStatus = document.getElementById('cache-status');
       const veilButton = document.getElementById('veil-button');
+      const opponentMode = document.getElementById('opponent-mode');
 
       const DVI_DIRECTIONS = [];
       for (let dx = -1; dx <= 1; dx++) {
@@ -286,6 +321,7 @@
       const state = {
         turn: 0,
         turnNumber: 0,
+        mode: 'cpu',
         winner: null,
         veil: false,
         busy: false,
@@ -297,9 +333,14 @@
         fallback: false,
         camera: { focus: false, zoom: 1, angle: 0, tilt: 1, panX: 0, panY: 0 }
       };
+      let sdphCache = { version: SDPH_CACHE_VERSION, theta: {}, graphTurnbasis: {} };
+      let cacheStats = { hits: 0, misses: 0 };
+      let cacheStorageAvailable = true;
+      let cacheWarning = '';
       let pointerDrag = null;
       let suppressNextClick = false;
       let shotTimer = null;
+      let cpuTimer = null;
 
       function seededRandom(seed) {
         let value = seed >>> 0;
@@ -310,6 +351,104 @@
           t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
           return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
         };
+      }
+
+      function updateCacheStatus() {
+        const thetaCount = Object.keys(sdphCache.theta).length;
+        const basisCount = Object.keys(sdphCache.graphTurnbasis).length;
+        const storage = cacheStorageAvailable ? 'localStorage' : 'memory only';
+        cacheStatus.textContent = 'sdphCache · ' + thetaCount + ' θ profiles · ' + basisCount +
+          ' graph-turnbasis records · ' + cacheStats.hits + ' hits / ' + cacheStats.misses +
+          ' misses · ' + storage + (cacheWarning ? ' · ' + cacheWarning : '');
+        cacheStatus.classList.toggle('error', Boolean(cacheWarning) || !cacheStorageAvailable);
+      }
+
+      function loadSdphCache() {
+        let serialized;
+        try {
+          serialized = window.localStorage.getItem(SDPH_CACHE_KEY);
+        } catch (error) {
+          cacheStorageAvailable = false;
+          cacheWarning = 'Storage unavailable (' + error.message + ')';
+          updateCacheStatus();
+          return;
+        }
+        if (!serialized) {
+          updateCacheStatus();
+          return;
+        }
+        try {
+          const parsed = JSON.parse(serialized);
+          if (!parsed || parsed.version !== SDPH_CACHE_VERSION ||
+              !parsed.theta || typeof parsed.theta !== 'object' ||
+              !parsed.graphTurnbasis || typeof parsed.graphTurnbasis !== 'object') {
+            throw new Error('unsupported cache schema');
+          }
+          sdphCache = {
+            version: SDPH_CACHE_VERSION,
+            theta: parsed.theta,
+            graphTurnbasis: parsed.graphTurnbasis
+          };
+        } catch (error) {
+          cacheWarning = 'Could not load stored values (' + error.message + '); rebuilding.';
+        }
+        updateCacheStatus();
+      }
+
+      function persistSdphCache() {
+        const keys = Object.keys(sdphCache.graphTurnbasis);
+        for (const oldKey of keys.slice(0, Math.max(0, keys.length - SDPH_CACHE_LIMIT))) {
+          delete sdphCache.graphTurnbasis[oldKey];
+          delete sdphCache.theta[oldKey];
+        }
+        if (cacheStorageAvailable) {
+          try {
+            window.localStorage.setItem(SDPH_CACHE_KEY, JSON.stringify(sdphCache));
+          } catch (error) {
+            cacheStorageAvailable = false;
+            cacheWarning = 'Storage unavailable (' + error.message + '); keeping this session in memory.';
+          }
+        }
+        updateCacheStatus();
+      }
+
+      function thetaProfile(path) {
+        const angles = [];
+        for (let index = 1; index < path.length; index++) {
+          const previous = path[index - 1];
+          const current = path[index];
+          const dx = current.x - previous.x;
+          const dy = current.y - previous.y;
+          const dz = current.z - previous.z;
+          angles.push([
+            Math.round(Math.atan2(dy, dx) * 10000) / 10000,
+            Math.round(Math.atan2(dz, Math.hypot(dx, dy)) * 10000) / 10000
+          ]);
+        }
+        return angles;
+      }
+
+      function shotCacheKey(playerIndex, cell, turnNumber) {
+        return 't' + turnNumber + ':p' + playerIndex + ':c' + cell.x + ',' + cell.y + ',' + cell.z;
+      }
+
+      function cacheShot(cacheKey, shot, graphTurnbasis, theta) {
+        const quantize = point => [
+          Math.round(point.x * 100000) / 100000,
+          Math.round(point.y * 100000) / 100000,
+          Math.round(point.z * 100000) / 100000
+        ];
+        sdphCache.graphTurnbasis[cacheKey] = {
+          playerIndex: shot.playerIndex,
+          opponentIndex: shot.opponentIndex,
+          cell: shot.cell,
+          seed: shot.seed,
+          hit: shot.hit,
+          directions: graphTurnbasis,
+          path: shot.path.map(quantize)
+        };
+        sdphCache.theta[cacheKey] = theta;
+        persistSdphCache();
       }
 
       function projectAssetPoints(rawPoints, maxPoints) {
@@ -408,7 +547,7 @@
         };
       }
 
-      function createTrajectory(start, target, seed, segments) {
+      function buildTrajectory(start, target, seed, segments) {
         const random = seededRandom(seed);
         const path = [start];
         for (let index = 1; index < segments; index++) {
@@ -418,7 +557,8 @@
             y: start.y + (target.y - start.y) * progress,
             z: start.z + (target.z - start.z) * progress
           };
-          const direction = DVI_DIRECTIONS[Math.floor(random() * DVI_DIRECTIONS.length)];
+          const directionIndex = Math.floor(random() * DVI_DIRECTIONS.length);
+          const direction = DVI_DIRECTIONS[directionIndex];
           const amplitude = 0.22 * Math.sin(Math.PI * progress);
           path.push({
             x: base.x + direction.x * amplitude,
@@ -427,7 +567,30 @@
           });
         }
         path.push(target);
-        return path;
+        const graphTurnbasis = path.slice(1).map((point, index) => {
+          const previous = path[index];
+          const dx = point.x - previous.x;
+          const dy = point.y - previous.y;
+          const dz = point.z - previous.z;
+          const magnitude = Math.hypot(dx, dy, dz) || 1;
+          let closestIndex = 0;
+          let bestAlignment = -Infinity;
+          DVI_DIRECTIONS.forEach((candidate, candidateIndex) => {
+            const candidateMagnitude = Math.hypot(candidate.x, candidate.y, candidate.z);
+            const alignment = (dx * candidate.x + dy * candidate.y + dz * candidate.z) /
+              (magnitude * candidateMagnitude);
+            if (alignment > bestAlignment) {
+              bestAlignment = alignment;
+              closestIndex = candidateIndex;
+            }
+          });
+          return closestIndex;
+        });
+        return { path, graphTurnbasis, theta: thetaProfile(path) };
+      }
+
+      function createTrajectory(start, target, seed, segments) {
+        return buildTrajectory(start, target, seed, segments).path;
       }
 
       function segmentIntersectsAabb(start, end, box) {
@@ -457,6 +620,32 @@
       }
 
       function resolveShot(playerIndex, cell, turnNumber) {
+        const cacheKey = shotCacheKey(playerIndex, cell, turnNumber);
+        const cachedBasis = sdphCache.graphTurnbasis[cacheKey];
+        const cachedTheta = sdphCache.theta[cacheKey];
+        if (cachedBasis && Array.isArray(cachedBasis.path) && cachedBasis.path.length === 27 &&
+            Array.isArray(cachedBasis.directions) && cachedBasis.directions.length === 26 &&
+            Array.isArray(cachedTheta) && cachedTheta.length === 26) {
+          cacheStats.hits++;
+          updateCacheStatus();
+          const cachedPath = cachedBasis.path.map(point => ({ x: point[0], y: point[1], z: point[2] }));
+          const start = cachedPath[0];
+          const target = cachedPath[cachedPath.length - 1];
+          const opponentIndex = 1 - playerIndex;
+          return {
+            playerIndex,
+            opponentIndex,
+            cell: { x: cell.x, y: cell.y, z: cell.z },
+            path: cachedPath,
+            start,
+            target,
+            hit: cachedBasis.hit,
+            seed: cachedBasis.seed,
+            collisionBox: makeAabb(opponentIndex),
+            cacheHit: true
+          };
+        }
+        cacheStats.misses++;
         const opponentIndex = 1 - playerIndex;
         const direction = playerIndex === 0 ? 1 : -1;
         const start = cellWorldPoint(playerIndex, cell.x, cell.y, cell.z);
@@ -467,23 +656,32 @@
           y: start.y + (random() * 2 - 1) * 2.55,
           z: start.z + (random() * 2 - 1) * 2.55
         };
-        const path = createTrajectory(start, target, randomSeed ^ 0xA53C9E1D, 26);
+        const trajectory = buildTrajectory(start, target, randomSeed ^ 0xA53C9E1D, 26);
         const box = makeAabb(opponentIndex);
-        return {
+        const shot = {
           playerIndex,
           opponentIndex,
           cell: { x: cell.x, y: cell.y, z: cell.z },
-          path,
+          path: trajectory.path,
           start,
           target,
-          hit: trajectoryHitsCube(path, box),
+          hit: trajectoryHitsCube(trajectory.path, box),
           seed: randomSeed,
-          collisionBox: box
+          collisionBox: box,
+          cacheHit: false
         };
+        cacheShot(cacheKey, shot, trajectory.graphTurnbasis, trajectory.theta);
+        return shot;
+      }
+
+      function playerLabel(index) {
+        if (state.mode === 'cpu') return index === 0 ? 'YOU' : 'CPU';
+        return 'PLAYER ' + (index + 1);
       }
 
       function updateScoreboard() {
         players.forEach((player, index) => {
+          document.getElementById('player-name-' + index).textContent = playerLabel(index);
           document.getElementById('score-' + index).textContent = player.score;
           const pips = document.getElementById('pips-' + index);
           pips.replaceChildren();
@@ -497,14 +695,21 @@
 
       function updateTurnUi(message) {
         const player = players[state.turn];
-        status.textContent = state.winner === null
-          ? player.name + (state.busy ? ' — firing…' : "'s turn")
-          : players[state.winner].name + ' wins the match!';
+        if (state.winner !== null) {
+          status.textContent = playerLabel(state.winner) + ' wins the match!';
+        } else if (state.mode === 'cpu' && state.turn === 1) {
+          status.textContent = state.busy ? 'CPU is thinking / firing…' : 'CPU turn';
+        } else if (state.mode === 'cpu') {
+          status.textContent = state.busy ? 'Your seed is in flight…' : 'Your turn';
+        } else {
+          status.textContent = player.name + (state.busy ? ' — firing…' : "'s turn");
+        }
         if (message) detail.textContent = message;
         else if (state.winner !== null) detail.textContent = 'Reset the match to play again.';
         else detail.textContent = state.busy
           ? 'The result is based on cube collision, not on what the veil lets you see.'
           : 'Click your cube to spawn a seed. Drag to orbit around it; scroll to zoom.';
+        opponentMode.disabled = state.busy && state.winner === null;
         document.querySelectorAll('.player-name').forEach((label, index) => {
           label.style.opacity = state.winner === null && state.turn !== index ? '.48' : '1';
         });
@@ -690,7 +895,7 @@
         ctx.fillStyle = color;
         ctx.font = '800 13px ui-monospace, SFMono-Regular, Consolas, monospace';
         ctx.textAlign = 'center';
-        ctx.fillText(player.name, labelX, labelY);
+        ctx.fillText(playerLabel(playerIndex), labelX, labelY);
         ctx.fillStyle = 'rgba(220, 232, 255, .72)';
         ctx.font = '11px ui-monospace, SFMono-Regular, Consolas, monospace';
         ctx.fillText('Z0 → Z' + SHRamm_MAX, labelX, labelY + 17);
@@ -874,7 +1079,7 @@
           view.fillStyle = '#f0f5ff';
           view.font = '700 10px ui-monospace, SFMono-Regular, Consolas, monospace';
           view.textAlign = 'center';
-          view.fillText(index === state.turn ? 'YOU' : 'OPPONENT', x, OVERVIEW.cy + 46);
+          view.fillText(playerLabel(index), x, OVERVIEW.cy + 46);
         });
 
         if (state.veil) {
@@ -908,6 +1113,32 @@
         };
       }
 
+      function chooseCpuCell(turnNumber) {
+        const random = seededRandom((turnNumber * 104729 + 0x5D1) >>> 0);
+        return {
+          x: Math.floor(random() * GRID),
+          y: Math.floor(random() * GRID),
+          z: Math.floor(random() * (SHRamm_MAX + 1))
+        };
+      }
+
+      function scheduleCpuTurn() {
+        if (state.mode !== 'cpu' || state.turn !== 1 || state.winner !== null || state.busy) return;
+        state.busy = true;
+        updateTurnUi('CPU is selecting a seed in its own cube…');
+        draw(performance.now());
+        cpuTimer = window.setTimeout(() => {
+          cpuTimer = null;
+          if (state.mode !== 'cpu' || state.turn !== 1 || state.winner !== null) {
+            state.busy = false;
+            updateTurnUi();
+            return;
+          }
+          state.busy = false;
+          launch(chooseCpuCell(state.turnNumber));
+        }, 550);
+      }
+
       function launch(cell) {
         if (state.busy || state.winner !== null || !cell) return;
         const playerIndex = state.turn;
@@ -933,10 +1164,11 @@
           shotTimer = null;
           state.busy = false;
           if (state.winner === null) state.turn = 1 - playerIndex;
-          updateTurnUi(state.winner === null
+          updateTurnUi(state.winner === null && !(state.mode === 'cpu' && state.turn === 1)
             ? players[state.turn].name + ' is up. Spawn a seed in that cube to fire.'
             : null);
           draw(performance.now());
+          if (state.winner === null && state.mode === 'cpu' && state.turn === 1) scheduleCpuTurn();
         }, 950);
       }
 
@@ -1053,7 +1285,9 @@
 
       document.getElementById('reset-button').addEventListener('click', () => {
         if (shotTimer !== null) window.clearTimeout(shotTimer);
+        if (cpuTimer !== null) window.clearTimeout(cpuTimer);
         shotTimer = null;
+        cpuTimer = null;
         players.forEach(player => { player.score = 0; });
         state.turn = 0;
         state.turnNumber = 0;
@@ -1063,13 +1297,28 @@
         state.shot = null;
         state.seeds = [];
         updateScoreboard();
-        updateTurnUi('Player 1 begins. Spawn a seed in the pink cube; drag to orbit.');
+        updateTurnUi('Player 1 begins. Spawn a seed in the purple cube; drag to orbit.');
         draw(performance.now());
       });
 
+      opponentMode.addEventListener('change', () => {
+        if (state.busy && state.winner === null) {
+          opponentMode.value = state.mode;
+          return;
+        }
+        if (cpuTimer !== null) window.clearTimeout(cpuTimer);
+        cpuTimer = null;
+        state.mode = opponentMode.value === 'local' ? 'local' : 'cpu';
+        updateScoreboard();
+        updateTurnUi();
+        draw(performance.now());
+        if (state.mode === 'cpu' && state.turn === 1 && state.winner === null) scheduleCpuTurn();
+      });
+
       veilButton.setAttribute('aria-pressed', 'false');
+      loadSdphCache();
       updateScoreboard();
-      updateTurnUi('Player 1 begins. Spawn a seed in the pink cube; drag to orbit.');
+      updateTurnUi('Player 1 begins. Spawn a seed in the purple cube; drag to orbit.');
 
       fetch('assets/pathfield_asset_nodes.json')
         .then(response => {
