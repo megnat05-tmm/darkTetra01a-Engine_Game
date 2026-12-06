@@ -187,7 +187,7 @@
 
     .rules {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       gap: 18px;
       padding: 14px 16px;
       margin-top: 12px;
@@ -253,7 +253,7 @@
         <span class="player-score" id="score-0">0</span>
         <span class="pip-row" id="pips-0" aria-label="Player 1 hits"></span>
       </div>
-      <span class="versus">FIRST TO 10 HITS</span>
+      <span class="versus">FIRST TO 10 ORB HITS</span>
       <div class="player">
         <span class="pip-row" id="pips-1" aria-label="Player 2 hits"></span>
         <span class="player-score" id="score-1">0</span>
@@ -270,9 +270,10 @@
     </figure>
 
     <section class="rules" aria-label="Prototype rules">
-      <p><strong>Take a turn</strong>Play the CPU opponent by default or choose local hot-seat. Seeds spawn only in the active player's cube.</p>
+      <p><strong>Take a turn</strong>Play the CPU opponent by default or choose local hot-seat. Launch orbs spawn only in the active player's cube.</p>
       <p><strong>Shramm tower</strong>Each cube has clickable cells at Z<sub>0</sub> through Z<sub>Shramm&nbsp;Max</sub> (Z<sub>3</sub> in this prototype).</p>
-      <p><strong>Path &amp; rarefact</strong>26-DVI trajectories are ray-tested against the opposing cube. Rarefact fog hides the view only; it never changes a hit.</p>
+      <p><strong>Orb scoring</strong>Only distinct orb-to-orb contacts score: one point per opposing orb hit. Field or cube contact alone scores zero.</p>
+      <p><strong>Path &amp; rarefact</strong>26-DVI trajectories are tested against opposing orbs. Rarefact fog hides the view only; it never changes a hit.</p>
     </section>
     <p id="asset-status" role="status">Loading Draco-derived x/z samples…</p>
     <p id="cache-status" role="status">sdphCache · loading local θ and graph-turnbasis records…</p>
@@ -288,9 +289,11 @@
       const SHRamm_MAX = 3;
       const HITS_TO_WIN = 10;
       const SDPH_CACHE_KEY = 'sdphCache';
-      const SDPH_CACHE_VERSION = 1;
+      const SDPH_CACHE_VERSION = 2;
       const SDPH_CACHE_LIMIT = 128;
       const CUBE_HALF = 1.35;
+      const ORB_RADIUS = 0.18;
+      const PROJECTILE_RADIUS = 0.12;
       const FIELD = { cx: WIDTH / 2, cy: HEIGHT / 2, rx: 620, ry: 330 };
       const OVERVIEW = { width: 720, height: 240, cx: 360, cy: 120, rx: 320, ry: 96 };
       const COLORS = ['#bd7cff', '#51dfc7'];
@@ -444,6 +447,8 @@
           cell: shot.cell,
           seed: shot.seed,
           hit: shot.hit,
+          hitOrbIds: shot.hitOrbIds,
+          score: shot.score,
           directions: graphTurnbasis,
           path: shot.path.map(quantize)
         };
@@ -539,14 +544,6 @@
         };
       }
 
-      function makeAabb(playerIndex) {
-        const centerX = players[playerIndex].worldX;
-        return {
-          min: { x: centerX - CUBE_HALF, y: -CUBE_HALF, z: 0 },
-          max: { x: centerX + CUBE_HALF, y: CUBE_HALF, z: SHRamm_MAX }
-        };
-      }
-
       function buildTrajectory(start, target, seed, segments) {
         const random = seededRandom(seed);
         const path = [start];
@@ -593,30 +590,48 @@
         return buildTrajectory(start, target, seed, segments).path;
       }
 
-      function segmentIntersectsAabb(start, end, box) {
-        let enter = 0;
-        let exit = 1;
-        for (const axis of ['x', 'y', 'z']) {
-          const delta = end[axis] - start[axis];
-          if (Math.abs(delta) < 1e-10) {
-            if (start[axis] < box.min[axis] || start[axis] > box.max[axis]) return false;
-            continue;
-          }
-          let near = (box.min[axis] - start[axis]) / delta;
-          let far = (box.max[axis] - start[axis]) / delta;
-          if (near > far) [near, far] = [far, near];
-          enter = Math.max(enter, near);
-          exit = Math.min(exit, far);
-          if (enter > exit) return false;
-        }
-        return true;
+      function segmentIntersectsSphere(start, end, center, radius) {
+        const dx = end.x - start.x;
+        const dy = end.y - start.y;
+        const dz = end.z - start.z;
+        const lengthSquared = dx * dx + dy * dy + dz * dz;
+        const projection = lengthSquared === 0 ? 0 : Math.max(0, Math.min(1,
+          ((center.x - start.x) * dx + (center.y - start.y) * dy +
+            (center.z - start.z) * dz) / lengthSquared));
+        const offsetX = center.x - start.x - projection * dx;
+        const offsetY = center.y - start.y - projection * dy;
+        const offsetZ = center.z - start.z - projection * dz;
+        return offsetX * offsetX + offsetY * offsetY + offsetZ * offsetZ <= radius * radius;
       }
 
-      function trajectoryHitsCube(path, box) {
-        for (let i = 0; i < path.length - 1; i++) {
-          if (segmentIntersectsAabb(path[i], path[i + 1], box)) return true;
+      function cubeOrbs(playerIndex) {
+        const orbs = [];
+        for (let z = 0; z <= SHRamm_MAX; z++) {
+          for (let y = 0; y < GRID; y++) {
+            for (let x = 0; x < GRID; x++) {
+              orbs.push({
+                id: 'p' + playerIndex + '-x' + x + '-y' + y + '-z' + z,
+                center: cellWorldPoint(playerIndex, x, y, z),
+                radius: ORB_RADIUS
+              });
+            }
+          }
         }
-        return false;
+        return orbs;
+      }
+
+      function trajectoryHitsOrbs(path, orbs) {
+        const hitIds = [];
+        for (const orb of orbs) {
+          for (let index = 0; index < path.length - 1; index++) {
+            if (segmentIntersectsSphere(path[index], path[index + 1], orb.center,
+                orb.radius + PROJECTILE_RADIUS)) {
+              hitIds.push(orb.id);
+              break;
+            }
+          }
+        }
+        return hitIds;
       }
 
       function resolveShot(playerIndex, cell, turnNumber) {
@@ -625,6 +640,7 @@
         const cachedTheta = sdphCache.theta[cacheKey];
         if (cachedBasis && Array.isArray(cachedBasis.path) && cachedBasis.path.length === 27 &&
             Array.isArray(cachedBasis.directions) && cachedBasis.directions.length === 26 &&
+            Array.isArray(cachedBasis.hitOrbIds) &&
             Array.isArray(cachedTheta) && cachedTheta.length === 26) {
           cacheStats.hits++;
           updateCacheStatus();
@@ -639,9 +655,10 @@
             path: cachedPath,
             start,
             target,
-            hit: cachedBasis.hit,
+            hitOrbIds: cachedBasis.hitOrbIds,
+            hit: cachedBasis.hitOrbIds.length > 0,
+            score: cachedBasis.hitOrbIds.length,
             seed: cachedBasis.seed,
-            collisionBox: makeAabb(opponentIndex),
             cacheHit: true
           };
         }
@@ -657,7 +674,7 @@
           z: start.z + (random() * 2 - 1) * 2.55
         };
         const trajectory = buildTrajectory(start, target, randomSeed ^ 0xA53C9E1D, 26);
-        const box = makeAabb(opponentIndex);
+        const hitOrbIds = trajectoryHitsOrbs(trajectory.path, cubeOrbs(opponentIndex));
         const shot = {
           playerIndex,
           opponentIndex,
@@ -665,9 +682,10 @@
           path: trajectory.path,
           start,
           target,
-          hit: trajectoryHitsCube(trajectory.path, box),
+          hitOrbIds,
+          hit: hitOrbIds.length > 0,
+          score: hitOrbIds.length,
           seed: randomSeed,
-          collisionBox: box,
           cacheHit: false
         };
         cacheShot(cacheKey, shot, trajectory.graphTurnbasis, trajectory.theta);
@@ -677,6 +695,13 @@
       function playerLabel(index) {
         if (state.mode === 'cpu') return index === 0 ? 'YOU' : 'CPU';
         return 'PLAYER ' + (index + 1);
+      }
+
+      function awardOrbScore(playerIndex, hitOrbIds) {
+        const points = new Set(hitOrbIds).size;
+        players[playerIndex].score += points;
+        if (players[playerIndex].score >= HITS_TO_WIN) state.winner = playerIndex;
+        return points;
       }
 
       function updateScoreboard() {
@@ -696,7 +721,7 @@
       function updateTurnUi(message) {
         const player = players[state.turn];
         if (state.winner !== null) {
-          status.textContent = playerLabel(state.winner) + ' wins the match!';
+          status.textContent = 'Player ' + (state.winner + 1) + ' wins the match!';
         } else if (state.mode === 'cpu' && state.turn === 1) {
           status.textContent = state.busy ? 'CPU is thinking / firing…' : 'CPU turn';
         } else if (state.mode === 'cpu') {
@@ -707,7 +732,7 @@
         if (message) detail.textContent = message;
         else if (state.winner !== null) detail.textContent = 'Reset the match to play again.';
         else detail.textContent = state.busy
-          ? 'The result is based on cube collision, not on what the veil lets you see.'
+          ? 'Only distinct orb-to-orb contacts score; field geometry and the veil do not.'
           : 'Click your cube to spawn a seed. Drag to orbit around it; scroll to zoom.';
         opponentMode.disabled = state.busy && state.winner === null;
         document.querySelectorAll('.player-name').forEach((label, index) => {
@@ -863,7 +888,7 @@
           const isShotStart = state.shot && state.shot.playerIndex === playerIndex &&
             state.shot.cell.x === cell.x && state.shot.cell.y === cell.y && state.shot.cell.z === cell.z;
           ctx.beginPath();
-          ctx.arc(cell.screen.x, cell.screen.y, isHover ? 8 : 5.1, 0, Math.PI * 2);
+          ctx.arc(cell.screen.x, cell.screen.y, isHover ? 8 : 6.5, 0, Math.PI * 2);
           ctx.fillStyle = active ? (isHover ? '#ffffff' : color) : color + '88';
           ctx.shadowColor = color;
           ctx.shadowBlur = active ? (isHover ? 18 : 8) : 3;
@@ -1150,15 +1175,17 @@
         state.seeds.push({ playerIndex, world: shot.start, hit: shot.hit });
         if (state.seeds.length > 24) state.seeds.shift();
         state.turnNumber++;
-        if (shot.hit) {
-          players[playerIndex].score++;
-          if (players[playerIndex].score >= HITS_TO_WIN) state.winner = playerIndex;
-        }
+        shot.score = awardOrbScore(playerIndex, shot.hitOrbIds);
+        shot.hit = shot.score > 0;
         updateScoreboard();
         const coordText = 'x' + (cell.x + 1) + ' · y' + (cell.y + 1) + ' · Z' + cell.z;
+        const scoreText = shot.score === 0
+          ? 'MISS — no orbs hit.'
+          : 'HIT ' + shot.score + ' ORB' + (shot.score === 1 ? '' : 'S') +
+            ' (+' + shot.score + ' point' + (shot.score === 1 ? '' : 's') + '; ' +
+            players[playerIndex].score + '/' + HITS_TO_WIN + ').';
         updateTurnUi(players[playerIndex].name + ' launched from ' + coordText + ' — ' +
-          (shot.hit ? 'HIT! (' + players[playerIndex].score + '/' + HITS_TO_WIN + ')' : 'MISS.') +
-          (state.veil ? ' The rarefact veil is visual only.' : ''));
+          scoreText + (state.veil ? ' The rarefact veil is visual only.' : ''));
         requestAnimationFrame(draw);
         shotTimer = window.setTimeout(() => {
           shotTimer = null;
@@ -1348,10 +1375,12 @@
         dviDirections: DVI_DIRECTIONS,
         projectAssetPoints,
         createTrajectory,
-        segmentIntersectsAabb,
-        trajectoryHitsCube,
+        segmentIntersectsSphere,
+        cubeOrbs,
+        trajectoryHitsOrbs,
         resolveShot,
-        makeAabb,
+        awardOrbScore,
+        updateTurnUi,
         worldToScreen,
         cellWorldPoint,
         cameraPoint,
