@@ -1,87 +1,64 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-  <meta name="theme-color" content="#070b18">
-  <title>darkTetra — Draco Field</title>
-  <style>
-    :root{color-scheme:dark;--ink:#edf5ff;--muted:#aebbd5;--teal:#51dfc7;--purple:#bd7cff}
-    *{box-sizing:border-box}
-    html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#070b18;color:var(--ink);font:700 14px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif}
-    main{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px;padding:max(8px,env(safe-area-inset-top)) 8px max(8px,env(safe-area-inset-bottom))}
-    header{display:flex;align-items:center;justify-content:space-between;gap:8px}
-    h1{margin:0;font-size:clamp(17px,5vw,24px);letter-spacing:-.03em}.eyebrow{color:var(--teal);font:800 9px ui-monospace,monospace;letter-spacing:.16em;text-transform:uppercase}
-    .score{display:flex;align-items:center;gap:8px}.score span{min-width:28px;padding:4px 7px;text-align:center;border-radius:8px;background:#111c35}
-    #score0{color:var(--purple)}#score1{color:var(--teal)}
-    #field{position:relative;min-height:0;overflow:hidden;border:1px solid rgba(133,166,230,.32);border-radius:16px;background:#091126;touch-action:none}
-    canvas{display:block;width:100%;height:100%;touch-action:none}
-    #status{position:absolute;left:10px;right:10px;bottom:10px;padding:7px 9px;border:1px solid rgba(133,166,230,.18);border-radius:9px;background:rgba(7,11,24,.78);color:var(--muted);font-size:11px;pointer-events:none}
-    nav{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
-    button{min-height:44px;padding:8px 6px;border:1px solid rgba(133,166,230,.34);border-radius:10px;background:rgba(35,52,87,.92);color:var(--ink);font:800 12px system-ui;cursor:pointer}
-    button:active{transform:scale(.97);border-color:var(--teal)}
-    @media (orientation:landscape){main{grid-template-columns:minmax(0,1fr) 180px;grid-template-rows:auto minmax(0,1fr)}header{grid-column:1/-1}nav{grid-column:2;grid-row:2;grid-template-columns:1fr 1fr}}
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#070b18">
+<title>darkTetra — Draco Field</title>
+<style>
+:root{color-scheme:dark;--ink:#edf5ff;--muted:#aebbd5;--teal:#51dfc7;--purple:#bd7cff}
+*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#070b18;color:var(--ink);font:700 14px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px;padding:max(8px,env(safe-area-inset-top)) 8px max(8px,env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px}h1{margin:0;font-size:clamp(17px,5vw,24px);letter-spacing:-.03em}.eyebrow{color:var(--teal);font:800 9px ui-monospace,monospace;letter-spacing:.16em;text-transform:uppercase}.score{display:flex;align-items:center;gap:8px}.score span{min-width:28px;padding:4px 7px;text-align:center;border-radius:8px;background:#111c35}#score0{color:var(--purple)}#score1{color:var(--teal)}
+#field{position:relative;min-height:0;overflow:hidden;border:1px solid rgba(133,166,230,.32);border-radius:16px;background:#091126;touch-action:none}canvas{display:block;width:100%;height:100%;touch-action:none}
+#status{position:absolute;left:10px;right:10px;bottom:10px;padding:7px 9px;border:1px solid rgba(133,166,230,.18);border-radius:9px;background:rgba(7,11,24,.78);color:var(--muted);font-size:11px;pointer-events:none}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}button{min-height:44px;padding:8px 6px;border:1px solid rgba(133,166,230,.34);border-radius:10px;background:rgba(35,52,87,.92);color:var(--ink);font:800 12px system-ui;cursor:pointer}button:active{transform:scale(.97);border-color:var(--teal)}
+@media (orientation:landscape){main{grid-template-columns:minmax(0,1fr) 180px;grid-template-rows:auto minmax(0,1fr)}header{grid-column:1/-1}nav{grid-column:2;grid-row:2;grid-template-columns:1fr 1fr}}
+</style>
 </head>
-<body>
-<main>
-  <header>
-    <div><div class="eyebrow">Vectroid Shift · Mobile Field</div><h1>darkTetra <span style="color:#51dfc7">/</span> Draco</h1></div>
-    <div class="score"><span id="score0">0</span><span id="score1">0</span></div>
-  </header>
-  <div id="field"><canvas id="arena" aria-label="Mobile 3D game field"></canvas><div id="status">Tap a cube cell · drag to orbit · pinch or scroll to zoom</div></div>
-  <nav aria-label="Game controls"><button id="focus">Focus</button><button id="full">Full field</button><button id="shot">Shot</button><button id="reset">Reset</button></nav>
+<body><main>
+<header><div><div class="eyebrow">Vectroid Shift · Mobile Field</div><h1>darkTetra <span style="color:#51dfc7">/</span> Draco</h1></div><div class="score"><span id="score0">0</span><span id="score1">0</span></div></header>
+<div id="field"><canvas id="arena" aria-label="Mobile 3D game field"></canvas><div id="status">Tap a cube cell · drag to orbit · pinch or scroll to zoom</div></div>
+<nav aria-label="Game controls"><button id="focus">Focus</button><button id="full">Full field</button><button id="shot">Shot</button><button id="reset">Reset</button></nav>
 </main>
 <script>
 (()=>{'use strict';
 const canvas=document.getElementById('arena'),ctx=canvas.getContext('2d'),status=document.getElementById('status');
-let w=0,h=0,dpr=1,turn=0,scores=[0,0];
-let shots=[],seeds=[],orbs=[];
+let w=0,h=0,dpr=1,turn=0,scores=[0,0],shots=[],seeds=[],orbs=[];
 const colors=['#bd7cff','#51dfc7'],motifs=[8,5,2,1,4,7,10,13];
 let camera={yaw:.65,pitch:-.32,zoom:1,panX:0,panY:0};
 let drag=null,activePointers=new Map(),pinchDistance=0;
-
 function resize(){const r=canvas.getBoundingClientRect();dpr=Math.min(2,window.devicePixelRatio||1);w=r.width;h=r.height;canvas.width=Math.max(1,Math.round(w*dpr));canvas.height=Math.max(1,Math.round(h*dpr));ctx.setTransform(dpr,0,0,dpr,0,0)}
-
-function project(p){const cy=Math.cos(camera.yaw),sy=Math.sin(camera.yaw),cp=Math.cos(camera.pitch),sp=Math.sin(camera.pitch);const x=p.x,y=p.y,z=p.z-1.1;const x1=x*cy-y*sy,y1=x*sy+y*cy,z1=z;const y2=y1*cp-z1*sp,z2=y1*sp+z1*cp;const scale=Math.min(w,h)*.055*camera.zoom/(1+z2*.025);return{x:w/2+x1*scale+camera.panX,y:h/2+y2*scale+camera.panY,depth:z2}}
-
+function project(p){const cy=Math.cos(camera.yaw),sy=Math.sin(camera.yaw),cp=Math.cos(camera.pitch),sp=Math.sin(camera.pitch),x=p.x,y=p.y,z=p.z-1.1,x1=x*cy-y*sy,y1=x*sy+y*cy,z1=z,y2=y1*cp-z1*sp,z2=y1*sp+z1*cp,scale=Math.min(w,h)*.055*camera.zoom/(1+z2*.025);return{x:w/2+x1*scale+camera.panX,y:h/2+y2*scale+camera.panY,depth:z2}}
 function cubePoint(player,x,y,z){const side=player?-1:1;return{x:side*(-4.9+x*1.25),y:(y-1)*1.25,z:z}}
 function allCells(player){const out=[];for(let z=0;z<4;z++)for(let y=0;y<3;y++)for(let x=0;x<3;x++){const p=cubePoint(player,x,y,z);out.push({player,x,y,z,p,s:project(p)})}return out}
-
-function drawCube(player){const color=colors[player];for(let z=0;z<4;z++){for(let y=0;y<3;y++)for(let x=0;x<3;x++){const c={player,x,y,z,p:cubePoint(player,x,y,z)};c.s=project(c.p);ctx.beginPath();ctx.arc(c.s.x,c.s.y,player===turn?7:5,0,Math.PI*2);ctx.fillStyle=player===turn?color:color+'99';ctx.shadowColor=color;ctx.shadowBlur=player===turn?12:5;ctx.fill();ctx.shadowBlur=0}}}
-
+function drawCube(player){const color=colors[player];for(let z=0;z<4;z++)for(let y=0;y<3;y++)for(let x=0;x<3;x++){const c={player,x,y,z,p:cubePoint(player,x,y,z)};c.s=project(c.p);ctx.beginPath();ctx.arc(c.s.x,c.s.y,player===turn?7:5,0,Math.PI*2);ctx.fillStyle=player===turn?color:color+'99';ctx.shadowColor=color;ctx.shadowBlur=player===turn?12:5;ctx.fill();ctx.shadowBlur=0}}
 function drawField(){ctx.clearRect(0,0,w,h);const g=ctx.createRadialGradient(w/2,h/2,10,w/2,h/2,Math.max(w,h)*.75);g.addColorStop(0,'#10274a');g.addColorStop(1,'#070b18');ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
-  ctx.save();ctx.globalAlpha=.38;ctx.strokeStyle='#5689bb';for(let r=1;r<=5;r++){ctx.beginPath();for(let i=0;i<=64;i++){const a=i/64*Math.PI*2,p=project({x:Math.cos(a)*r*2,y:Math.sin(a)*r*2,z:-.1});i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y)}ctx.stroke()}ctx.restore();
-  drawCube(0);drawCube(1);
-  ctx.lineWidth=2;for(const shot of shots){ctx.beginPath();shot.points.forEach((p,i)=>{const q=project(p);i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y)});ctx.strokeStyle=colors[shot.player]+'88';ctx.stroke()}
-  for(const seed of seeds){const q=project(seed.position);ctx.beginPath();ctx.arc(q.x,q.y,6,0,Math.PI*2);ctx.fillStyle=colors[seed.player];ctx.shadowColor=colors[seed.player];ctx.shadowBlur=14;ctx.fill();ctx.shadowBlur=0}
-  for(const orb of orbs){const q=project(orb.position);ctx.beginPath();ctx.arc(q.x,q.y,4,0,Math.PI*2);ctx.fillStyle=colors[orb.player];ctx.fill()}
-}
-
+ctx.save();ctx.globalAlpha=.38;ctx.strokeStyle='#5689bb';for(let r=1;r<=5;r++){ctx.beginPath();for(let i=0;i<=64;i++){const a=i/64*Math.PI*2,p=project({x:Math.cos(a)*r*2,y:Math.sin(a)*r*2,z:-.1});i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y)}ctx.stroke()}ctx.restore();
+drawCube(0);drawCube(1);
+ctx.lineWidth=2;for(const shot of shots){ctx.beginPath();shot.points.forEach((p,i)=>{const q=project(p);i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y)});ctx.strokeStyle=colors[shot.player]+'88';ctx.stroke()}
+for(const seed of seeds){const q=project(seed.position);ctx.beginPath();ctx.arc(q.x,q.y,6,0,Math.PI*2);ctx.fillStyle=colors[seed.player];ctx.shadowColor=colors[seed.player];ctx.shadowBlur=14;ctx.fill();ctx.shadowBlur=0}
+for(const orb of orbs){const q=project(orb.position);ctx.beginPath();ctx.arc(q.x,q.y,5,0,Math.PI*2);ctx.fillStyle=colors[orb.player];ctx.shadowColor=colors[orb.player];ctx.shadowBlur=10;ctx.fill();ctx.shadowBlur=0}}
 function nearest(x,y,player=turn){let best=null,d=28;for(const c of allCells(player)){const q=Math.hypot(c.s.x-x,c.s.y-y);if(q<d){d=q;best=c}}return best}
-
-function addShot(cell){if(!cell)return;const player=turn,opponent=1-player,side=player?-1:1,end={x:side*-5.2,y:(Math.random()-.5)*3,z:Math.random()*3};const lane=motifs[(shots.length+seeds.length)%motifs.length],points=[];
-  for(let i=0;i<=32;i++){const t=i/32,p={x:cell.p.x+(end.x-cell.p.x)*t,y:cell.p.y+(end.y-cell.p.y)*t,z:cell.p.z+(end.z-cell.p.z)*t};const curve=Math.sin(Math.PI*t)*.7;p.x+=Math.cos(lane*.37+i*.12)*curve;p.y+=Math.sin(lane*.41+i*.1)*curve;points.push(p)}
-  shots.push({player,points,life:0});seeds.push({player,position:{...end}});orbs.push({player,position:{...end},anchor:{...end},velocity:{x:0,y:0,z:0},life:0});
-  status.textContent='Shot '+lane+' · '+(player?'P2':'P1')+' placed a seed';turn=opponent;if(shots.length%3===0){scores[player]++;document.getElementById('score'+player).textContent=scores[player]} }
-
-function update(){for(const orb of orbs){orb.life+=.016;orb.anchor.y+=Math.sin(orb.life*2)*.002;let dx=orb.anchor.x-orb.position.x,dy=orb.anchor.y-orb.position.y,dz=orb.anchor.z-orb.position.z,d=Math.hypot(dx,dy,dz)||1;const speed=.018;orb.position.x+=dx/d*speed;orb.position.y+=dy/d*speed;orb.position.z+=dz/d*speed}if(shots.length>28)shots.shift();if(seeds.length>36)seeds.shift();if(orbs.length>24)orbs.shift()}
-
+function addShot(cell){if(!cell)return;const player=turn,opponent=1-player,side=player?-1:1;
+// Travel from the selected cube, through the central field, and beyond the opposite cube.
+const end={x:side*7.2,y:(Math.random()-.5)*3,z:Math.random()*3};
+const lane=motifs[(shots.length+seeds.length)%motifs.length],points=[];
+for(let i=0;i<=48;i++){const t=i/48,p={x:cell.p.x+(end.x-cell.p.x)*t,y:cell.p.y+(end.y-cell.p.y)*t,z:cell.p.z+(end.z-cell.p.z)*t};const curve=Math.sin(Math.PI*t)*.9;p.x+=Math.cos(lane*.37+i*.12)*curve;p.y+=Math.sin(lane*.41+i*.1)*curve;points.push(p)}
+shots.push({player,points,life:0});seeds.push({player,position:{...end}});orbs.push({player,position:{...end},anchor:{...end},life:0});
+status.textContent='Shot '+lane+' · '+(player?'P2':'P1')+' crossed the main field';turn=opponent;if(shots.length%3===0){scores[player]++;document.getElementById('score'+player).textContent=scores[player]}}
+function update(){for(const orb of orbs){orb.life+=.016;orb.anchor.y+=Math.sin(orb.life*2)*.002;let dx=orb.anchor.x-orb.position.x,dy=orb.anchor.y-orb.position.y,dz=orb.anchor.z-orb.position.z,d=Math.hypot(dx,dy,dz)||1;orb.position.x+=dx/d*.018;orb.position.y+=dy/d*.018;orb.position.z+=dz/d*.018}if(shots.length>28)shots.shift();if(seeds.length>36)seeds.shift();if(orbs.length>24)orbs.shift()}
 function loop(){update();drawField();requestAnimationFrame(loop)}
 function canvasPoint(e){const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)*(w/r.width),y:(e.clientY-r.top)*(h/r.height)}}
-
 canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(activePointers.size===1)drag={id:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,moved:false};if(activePointers.size===2){const a=[...activePointers.values()];pinchDistance=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)}});
-canvas.addEventListener('pointermove',e=>{if(!activePointers.has(e.pointerId))return;activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(activePointers.size===2){const a=[...activePointers.values()],d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);if(pinchDistance)camera.zoom=Math.max(.55,Math.min(2.6,camera.zoom*d/pinchDistance));pinchDistance=d;return}if(drag&&drag.id===e.pointerId){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>8)drag.moved=true;camera.yaw+=dx*.008;camera.pitch=Math.max(-1.2,Math.min(.8,camera.pitch+dy*.008));drag.x=e.clientX;drag.y=e.clientY}});
+canvas.addEventListener('pointermove',e=>{if(!activePointers.has(e.pointerId))return;activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(activePointers.size===2){const a=[...activePointers.values()],d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);if(pinchDistance)camera.zoom=Math.max(.55,Math.min(2.6,camera.zoom*d/pinchDistance));pinchDistance=d;return}if(drag&&drag.id===e.pointerId){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>7)drag.moved=true;if(drag.moved){camera.yaw+=dx*.008;camera.pitch=Math.max(-1.2,Math.min(.8,camera.pitch+dy*.008));drag.x=e.clientX;drag.y=e.clientY}}});
 canvas.addEventListener('pointerup',e=>{const d=drag;activePointers.delete(e.pointerId);pinchDistance=0;if(d&&d.id===e.pointerId&&!d.moved){const p=canvasPoint(e),c=nearest(p.x,p.y,turn);if(c)addShot(c)}drag=null});
 canvas.addEventListener('pointercancel',e=>{activePointers.delete(e.pointerId);pinchDistance=0;drag=null});
 canvas.addEventListener('wheel',e=>{e.preventDefault();camera.zoom=Math.max(.55,Math.min(2.6,camera.zoom*(e.deltaY<0?1.08:.92)))},{passive:false});
-
 document.getElementById('focus').onclick=()=>{camera.zoom=1.45;camera.panX=0;camera.panY=0};
 document.getElementById('full').onclick=()=>{camera={yaw:.65,pitch:-.32,zoom:1,panX:0,panY:0}};
 document.getElementById('shot').onclick=()=>{const cells=allCells(turn);if(cells.length)addShot(cells[Math.floor(Math.random()*cells.length)])};
 document.getElementById('reset').onclick=()=>{scores=[0,0];turn=0;shots=[];seeds=[];orbs=[];document.getElementById('score0').textContent='0';document.getElementById('score1').textContent='0';status.textContent='Match reset · tap a cube cell'};
 window.addEventListener('resize',resize);resize();requestAnimationFrame(loop);
 })();
-</script>
-</body>
-</html>
+</script></body></html>
