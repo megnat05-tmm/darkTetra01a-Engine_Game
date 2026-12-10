@@ -340,7 +340,7 @@
       </div>
       <div class="header-actions">
         <a class="site-home" href="../">Back to Theoretics</a>
-        <div class="benchmark" id="stake-badge" title="Current multiplier & EpDT benchmark">EpDT area: 116 · Multiplier: 1×</div>
+        <div class="benchmark" id="stake-badge" title="Current multiplier & EpDT benchmark">EpDT reference area: 116</div>
       </div>
     </header>
 
@@ -408,7 +408,7 @@
 
     <section class="rules" aria-label="Prototype rules">
       <p><strong>Release a free orb</strong>Approach any cell orb in your cube to magnify its embossed lens, then click to sprout a persistent 26-DVI path.</p>
-      <p><strong>glTF / Draco origin</strong>Drop any <code>.glb</code> or <code>.gltf</code> onto the arena (or click Import) to extract Draco or raw vertex/node geometry onto the field.</p>
+      <p><strong>3D glTF / Draco origin</strong>Drop any <code>.glb</code> or <code>.gltf</code> onto the arena (or click Import) to render its true 3D elevation and triangle mesh on the field.</p>
       <p><strong>289 / FRACT 3× Ladder</strong>In Escalation mode, hitting a single 289 or FRACT lets you collect current winnings or risk them on a fresh field for 3×.</p>
       <p><strong>Orbital field</strong>Drag to rotate yaw/pitch, scroll to zoom. Rarefact organisms attract free orbs; only placed opponent seeds score.</p>
     </section>
@@ -423,9 +423,9 @@
     (() => {
       const WIDTH = 1440;
       const HEIGHT = 820;
-      const GRID = 3;
-      const SHRamm_MAX = 3;
-      const STANDARD_WIN_SCORE = 2601;
+      const GRID = 5;
+      const SHRamm_MAX = 2;
+      const STANDARD_WIN_SCORE = 5800;
       const ESCALATION_TRIGGER_SCORE = 289;
       const POINTS_PER_SEED_CONTACT = 289;
       const ORB_PROXIMITY_RADIUS = 84;
@@ -433,15 +433,15 @@
       const KMOTIF_VALUES = Object.freeze(KMOTIF_N_VALUES.map(n => Math.abs(3 * n - 2)));
       const KMOTIF_HARMONICS = new Set([1, 4, 7]);
       const FLOW_COLORS = Object.freeze({ 1: '#f5d86e', 4: '#73e0f0', 7: '#e18bff' });
-      const FLOW_PARTICLES_PER_LANE = 9;
-      const FLOW_STEP = 1 / 30;
+      const FLOW_PARTICLES_PER_LANE = 17;
+      const FLOW_STEP = 1 / 43;
       const FLOW_FRAME_INTERVAL = 1000 / 24;
       const SDPH_CACHE_KEY = 'sdphCache';
       const SDPH_CACHE_VERSION = 3;
-      const SDPH_CACHE_LIMIT = 128;
-      const CUBE_HALF = 1.35;
-      const ORB_RADIUS = 0.18;
-      const PROJECTILE_RADIUS = 0.12;
+      const SDPH_CACHE_LIMIT = 256;
+      const CUBE_HALF = 1.38;
+      const ORB_RADIUS = 0.26;
+      const PROJECTILE_RADIUS = 0.08;
       const FIELD = { cx: WIDTH / 2, cy: HEIGHT / 2, rx: 620, ry: 330 };
       const OVERVIEW = { width: 720, height: 240, cx: 360, cy: 120, rx: 320, ry: 96 };
       const COLORS = ['#bd7cff', '#51dfc7'];
@@ -493,7 +493,7 @@
         escalationStage: 0,
         currentMultiplier: 1,
         bankedMultiplier: 0,
-        assetLabel: 'Draco-derived elevated orbital field',
+        customGltfActive: false,
         hover: null,
         pointer: null,
         preview: null,
@@ -564,11 +564,19 @@
         return { x: nx / len, y: ny / len, z: nz / len };
       }
 
-      function fieldWorldPoint(normalizedX, normalizedY, time) {
+      function fieldWorldPoint(normalizedX, normalizedY, time, baseZ) {
+        const wave = fieldHeight(normalizedX, normalizedY, time);
+        if (state.customGltfActive && Number.isFinite(baseZ)) {
+          return {
+            x: normalizedX * 7.8,
+            y: normalizedY * 6.2,
+            z: 1.25 + baseZ * 2.8 + wave * 0.12
+          };
+        }
         return {
           x: normalizedX * 12.7,
           y: normalizedY * 6.6,
-          z: -0.12 + fieldHeight(normalizedX, normalizedY, time)
+          z: -0.12 + wave
         };
       }
 
@@ -836,33 +844,45 @@
         persistSdphCache();
       }
 
+      // Uniform 3D scale + true Y-elevation preservation
       function projectAssetPoints(rawPoints, maxPoints) {
         if (!Array.isArray(rawPoints) || rawPoints.length < 3) {
           throw new Error('The Draco/glTF asset did not contain enough spatial points.');
         }
         const stride = Math.max(1, Math.floor(rawPoints.length / maxPoints));
-        const sampled = rawPoints.filter((_, index) => index % stride === 0).slice(0, maxPoints)
-          .filter(point => Array.isArray(point) && point.length >= 3 &&
-            Number.isFinite(point[0]) && Number.isFinite(point[2]));
-        if (sampled.length < 3) throw new Error('The Draco/glTF asset contained invalid x/z coordinates.');
-        const xValues = sampled.map(point => point[0]);
-        const zValues = sampled.map(point => point[2]);
-        const minX = Math.min(...xValues);
-        const maxX = Math.max(...xValues);
-        const minZ = Math.min(...zValues);
-        const maxZ = Math.max(...zValues);
-        const midX = (minX + maxX) / 2;
-        const midZ = (minZ + maxZ) / 2;
-        const spanX = Math.max(maxX - minX, 1e-6);
-        const spanZ = Math.max(maxZ - minZ, 1e-6);
+        const sampled = [];
 
-        return sampled.map(point => ({
-          x: (point[2] - midZ) / (spanZ / 2),
-          y: (point[0] - midX) / (spanX / 2)
+        for (let i = 0; i < rawPoints.length && sampled.length < maxPoints; i += stride) {
+          const p = rawPoints[i];
+          if (Array.isArray(p) && p.length >= 3 &&
+              Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2])) {
+            sampled.push(p);
+          }
+        }
+        if (sampled.length < 3) throw new Error('The Draco/glTF asset contained invalid 3D coordinates.');
+
+        let minX = Infinity, maxX = -Infinity;
+        let minY = Infinity, maxY = -Infinity;
+        let minZ = Infinity, maxZ = -Infinity;
+        for (const [x, y, z] of sampled) {
+          if (x < minX) minX = x; if (x > maxX) maxX = x;
+          if (y < minY) minY = y; if (y > maxY) maxY = y;
+          if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+        }
+
+        const midX = (minX + maxX) / 2;
+        const midY = (minY + maxY) / 2;
+        const midZ = (minZ + maxZ) / 2;
+        const maxSpan = Math.max(maxX - minX, maxY - minY, maxZ - minZ, 1e-6);
+        const halfSpan = maxSpan / 2;
+
+        return sampled.map(([x, y, z]) => ({
+          x: (x - midX) / halfSpan,
+          y: (z - midZ) / halfSpan,
+          z: (y - midY) / halfSpan
         }));
       }
 
-      // Universal glTF 2.0 (.glb & .gltf) + KHR_draco_mesh_compression point & node extractor
       function ensureDracoDecoder() {
         if (dracoModulePromise) return dracoModulePromise;
         dracoModulePromise = new Promise((resolve, reject) => {
@@ -967,24 +987,20 @@
         const buffers = [];
 
         if (arrayBuffer.byteLength >= 12 && view.getUint32(0, true) === 0x46546C67) {
-          // Binary .glb container
           let offset = 12;
           while (offset + 8 <= arrayBuffer.byteLength) {
             const chunkLength = view.getUint32(offset, true);
             const chunkType = view.getUint32(offset + 4, true);
             const chunkStart = offset + 8;
             if (chunkType === 0x4E4F534A) {
-              const jsonText = new TextDecoder().decode(new Uint8Array(arrayBuffer, chunkStart, chunkLength));
-              gltf = JSON.parse(jsonText);
+              gltf = JSON.parse(new TextDecoder().decode(new Uint8Array(arrayBuffer, chunkStart, chunkLength)));
             } else if (chunkType === 0x004E4942) {
               buffers[0] = arrayBuffer.slice(chunkStart, chunkStart + chunkLength);
             }
             offset = chunkStart + chunkLength;
           }
         } else {
-          // JSON .gltf container
-          const jsonText = new TextDecoder().decode(new Uint8Array(arrayBuffer));
-          gltf = JSON.parse(jsonText);
+          gltf = JSON.parse(new TextDecoder().decode(new Uint8Array(arrayBuffer)));
         }
 
         if (!gltf || typeof gltf !== 'object') {
@@ -997,12 +1013,13 @@
           if (bufDef.uri && bufDef.uri.startsWith('data:')) {
             buffers[i] = decodeDataUriToBuffer(bufDef.uri);
           } else {
-            throw new Error('External .bin URI in "' + fileName + '" is not embedded; export as self-contained .glb or embedded .gltf.');
+            throw new Error('External .bin URI in "' + fileName + '" is not embedded; export as .glb.');
           }
         }
 
         const worldMatrices = computeWorldMatrices(gltf);
         const extractedPoints = [];
+        const rawEdges = [];
         let dracoPrimitiveCount = 0;
         let rawPrimitiveCount = 0;
         let dracoDecoder = null;
@@ -1021,6 +1038,7 @@
           for (const primitive of mesh.primitives || []) {
             const dracoExt = primitive.extensions && primitive.extensions.KHR_draco_mesh_compression;
             let localPositions = [];
+            let localTriangles = [];
 
             if (dracoExt) {
               dracoPrimitiveCount++;
@@ -1033,6 +1051,7 @@
               buffer.Init(slice, slice.length);
               const geomType = decoder.GetEncodedGeometryType(buffer);
               let dracoGeom = null;
+
               if (geomType === dracoDecoder.TRIANGULAR_MESH) {
                 dracoGeom = new dracoDecoder.Mesh();
                 decoder.DecodeBufferToMesh(buffer, dracoGeom);
@@ -1040,6 +1059,7 @@
                 dracoGeom = new dracoDecoder.PointCloud();
                 decoder.DecodeBufferToPointCloud(buffer, dracoGeom);
               }
+
               if (dracoGeom) {
                 const posAttrId = dracoExt.attributes && Number.isInteger(dracoExt.attributes.POSITION)
                   ? dracoExt.attributes.POSITION
@@ -1047,10 +1067,9 @@
                 if (posAttrId >= 0) {
                   const posAttr = decoder.GetAttribute(dracoGeom, posAttrId);
                   const numPoints = dracoGeom.num_points();
-                  const stride = Math.max(1, Math.floor(numPoints / 2400));
                   const attrData = new dracoDecoder.DracoFloat32Array();
                   decoder.GetAttributeFloatForAllPoints(dracoGeom, posAttr, attrData);
-                  for (let p = 0; p < numPoints; p += stride) {
+                  for (let p = 0; p < numPoints; p++) {
                     localPositions.push([
                       attrData.GetValue(p * 3),
                       attrData.GetValue(p * 3 + 1),
@@ -1058,6 +1077,16 @@
                     ]);
                   }
                   dracoDecoder.destroy(attrData);
+                }
+                if (geomType === dracoDecoder.TRIANGULAR_MESH) {
+                  const numFaces = dracoGeom.num_faces();
+                  const faceData = new dracoDecoder.DracoInt32Array();
+                  const faceStride = Math.max(1, Math.floor(numFaces / 2400));
+                  for (let f = 0; f < numFaces; f += faceStride) {
+                    decoder.GetFaceFromMesh(dracoGeom, f, faceData);
+                    localTriangles.push([faceData.GetValue(0), faceData.GetValue(1), faceData.GetValue(2)]);
+                  }
+                  dracoDecoder.destroy(faceData);
                 }
                 dracoDecoder.destroy(dracoGeom);
               }
@@ -1071,8 +1100,7 @@
               const byteOffset = (bv.byteOffset || 0) + (accessor.byteOffset || 0);
               const byteStride = bv.byteStride || 12;
               const dv = new DataView(rawBuf);
-              const stride = Math.max(1, Math.floor(accessor.count / 2400));
-              for (let p = 0; p < accessor.count; p += stride) {
+              for (let p = 0; p < accessor.count; p++) {
                 const base = byteOffset + p * byteStride;
                 if (base + 12 <= rawBuf.byteLength) {
                   localPositions.push([
@@ -1082,17 +1110,37 @@
                   ]);
                 }
               }
+              if (Number.isInteger(primitive.indices)) {
+                const idxAcc = gltf.accessors[primitive.indices];
+                const idxBv = gltf.bufferViews[idxAcc.bufferView];
+                const idxBuf = buffers[idxBv.buffer || 0];
+                const idxOffset = (idxBv.byteOffset || 0) + (idxAcc.byteOffset || 0);
+                const idxDv = new DataView(idxBuf);
+                const readIndex = (i) => {
+                  if (idxAcc.componentType === 5121) return idxDv.getUint8(idxOffset + i);
+                  if (idxAcc.componentType === 5123) return idxDv.getUint16(idxOffset + i * 2, true);
+                  return idxDv.getUint32(idxOffset + i * 4, true);
+                };
+                const triCount = Math.floor(idxAcc.count / 3);
+                const triStride = Math.max(1, Math.floor(triCount / 2400));
+                for (let t = 0; t < triCount; t += triStride) {
+                  localTriangles.push([readIndex(t * 3), readIndex(t * 3 + 1), readIndex(t * 3 + 2)]);
+                }
+              }
             }
 
             for (const mat of instances) {
+              const baseVertex = extractedPoints.length;
               for (const pos of localPositions) {
                 extractedPoints.push(mat ? transformVec3(mat, pos[0], pos[1], pos[2]) : pos);
+              }
+              for (const [a, b, c] of localTriangles) {
+                rawEdges.push([baseVertex + a, baseVertex + b], [baseVertex + b, baseVertex + c], [baseVertex + c, baseVertex + a]);
               }
             }
           }
         }
 
-        // Fallback to node origin transforms if the glTF only contains empty hierarchy nodes
         if (extractedPoints.length < 3) {
           for (const mat of worldMatrices) {
             if (mat) extractedPoints.push([mat[12], mat[13], mat[14]]);
@@ -1101,6 +1149,7 @@
 
         return {
           points: extractedPoints,
+          rawEdges,
           dracoPrimitiveCount,
           rawPrimitiveCount,
           nodeCount: (gltf.nodes || []).length
@@ -1110,23 +1159,41 @@
       async function importGltfFile(file) {
         if (!file) return;
         assetStatus.classList.remove('error');
-        assetStatus.textContent = 'Decoding glTF / Draco origin "' + file.name + '"…';
+        assetStatus.textContent = 'Decoding 3D glTF / Draco geometry "' + file.name + '"…';
         try {
           const buffer = await file.arrayBuffer();
           const parsed = await extractPointsFromGltfArrayBuffer(buffer, file.name);
-          state.fieldPoints = projectAssetPoints(parsed.points, 1400);
-          state.fieldEdges = makeMeshEdges(state.fieldPoints);
+          const projected = projectAssetPoints(parsed.points, 2200);
+          state.fieldPoints = projected;
+          state.customGltfActive = true;
+
+          const mappedEdges = [];
+          const edgeSeen = new Set();
+          const stride = Math.max(1, Math.floor(parsed.points.length / 2200));
+          const snap = idx => Math.floor(idx / stride);
+          for (const [ra, rb] of parsed.rawEdges) {
+            const a = snap(ra);
+            const b = snap(rb);
+            if (a !== b && a < projected.length && b < projected.length) {
+              const key = a < b ? a + ':' + b : b + ':' + a;
+              if (!edgeSeen.has(key)) {
+                edgeSeen.add(key);
+                mappedEdges.push([a, b]);
+              }
+            }
+          }
+          state.fieldEdges = mappedEdges.length > 0 ? mappedEdges : makeMeshEdges(projected);
           state.fallback = false;
           refreshCubeAssetization();
+
           const codecLabel = parsed.dracoPrimitiveCount > 0
             ? 'KHR_draco_mesh_compression (' + parsed.dracoPrimitiveCount + ' primitives)'
             : (parsed.rawPrimitiveCount > 0
               ? 'uncompressed glTF mesh (' + parsed.rawPrimitiveCount + ' primitives)'
-              : 'node transform hierarchy (' + parsed.nodeCount + ' nodes)');
-          state.assetLabel = file.name + ' [' + codecLabel + ']';
-          assetStatus.textContent = 'Ported glTF origin "' + file.name + '" · ' +
-            state.fieldPoints.length + ' projected x/z vertices from ' + parsed.points.length +
-            ' sampled points (' + codecLabel + ') · 26 DVI neighbors.';
+              : 'node hierarchy (' + parsed.nodeCount + ' nodes)');
+          assetStatus.textContent = 'Rendered 3D glTF mesh "' + file.name + '" · ' +
+            projected.length + ' 3D vertices & ' + state.fieldEdges.length +
+            ' triangle edges (' + codecLabel + ').';
           draw(performance.now());
         } catch (error) {
           assetStatus.classList.add('error');
@@ -1144,12 +1211,13 @@
           const noiseY = (random() - .5) * .14;
           const x = Math.max(-1.18, Math.min(1.18, sample.x * 1.05 + noiseX));
           const y = Math.max(-1.18, Math.min(1.18, sample.y * .96 + noiseY));
+          const baseElevation = Number.isFinite(sample.z)
+            ? (sample.z + 1) * 0.5 * SHRamm_MAX
+            : ((index * 11) % count) / Math.max(1, count - 1) * SHRamm_MAX + fieldHeight(sample.x, sample.y, 0) * .28;
           return {
             x: players[playerIndex].worldX + x,
             y,
-            z: Math.max(.08, Math.min(SHRamm_MAX - .08,
-              ((index * 11) % count) / Math.max(1, count - 1) * SHRamm_MAX +
-                fieldHeight(sample.x, sample.y, 0) * .28 + (random() - .5) * .12))
+            z: Math.max(.08, Math.min(SHRamm_MAX - .08, baseElevation + (random() - .5) * .12))
           };
         });
       }
@@ -1647,7 +1715,7 @@
         const points = state.fieldPoints;
         if (!points.length) return;
         const projected = points.map(point => {
-          const screen = worldToScreen(fieldWorldPoint(point.x, point.y, now));
+          const screen = worldToScreen(fieldWorldPoint(point.x, point.y, now, point.z));
           const norm = fieldNormal(point.x, point.y, now);
           const diffuse = Math.max(0.15, Math.min(1,
             norm.x * LIGHT_DIR.x + norm.y * LIGHT_DIR.y + norm.z * LIGHT_DIR.z));
@@ -1679,8 +1747,10 @@
           (projected[right[0]].depth + projected[right[1]].depth) -
           (projected[left[0]].depth + projected[left[1]].depth));
 
-        ctx.lineWidth = 0.52;
-        ctx.strokeStyle = 'rgba(64, 152, 174, ' + (.08 + pulse * .03) + ')';
+        ctx.lineWidth = state.customGltfActive ? 0.72 : 0.52;
+        ctx.strokeStyle = state.customGltfActive
+          ? 'rgba(116, 178, 255, ' + (.22 + pulse * .05) + ')'
+          : 'rgba(64, 152, 174, ' + (.08 + pulse * .03) + ')';
         ctx.beginPath();
         for (const edge of edges) {
           const a = projected[edge[0]];
@@ -1692,8 +1762,10 @@
         }
         ctx.stroke();
 
-        ctx.lineWidth = 0.65;
-        ctx.strokeStyle = 'rgba(128, 224, 226, ' + (.17 + pulse * .06) + ')';
+        ctx.lineWidth = state.customGltfActive ? 0.88 : 0.65;
+        ctx.strokeStyle = state.customGltfActive
+          ? 'rgba(138, 240, 226, ' + (.38 + pulse * .08) + ')'
+          : 'rgba(128, 224, 226, ' + (.17 + pulse * .06) + ')';
         ctx.beginPath();
         for (const edge of edges) {
           const a = projected[edge[0]];
@@ -2347,7 +2419,6 @@
           z: Math.floor(random() * (SHRamm_MAX + 1))
         };
         let bestHits = -1;
-        // Higher escalation stages apply sharper CPU seed-hunting pressure (~32.7% player survival calibration)
         const sampleCount = state.mode === 'escalate' ? (10 + state.escalationStage * 4) : 8;
         for (let sample = 0; sample < sampleCount; sample++) {
           const candidate = {
@@ -2686,7 +2757,7 @@
           refreshCubeAssetization();
           assetStatus.classList.add('error');
           assetStatus.textContent = 'Draco sample unavailable (' + error.message +
-            ') · using procedural radial field; drop any .glb/.gltf onto the arena to port custom mesh geometry.';
+            ') · using procedural radial field; drop any .glb/.gltf onto the arena to port 3D mesh geometry.';
           console.warn('Using procedural radial field fallback:', error);
           draw(performance.now());
         });
