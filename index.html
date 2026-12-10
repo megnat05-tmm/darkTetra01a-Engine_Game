@@ -16,6 +16,7 @@
       --purple: #bd7cff;
       --green: #57e4c4;
       --amber: #ffcf69;
+      --danger: #ff7b93;
     }
 
     * { box-sizing: border-box; }
@@ -57,6 +58,12 @@
     }
 
     .subtitle { margin: 8px 0 0; color: var(--muted); }
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
     .site-home {
       padding: 8px 12px;
       color: var(--teal);
@@ -81,7 +88,7 @@
       white-space: nowrap;
     }
 
-    .toolbar, .scoreboard, .rules {
+    .toolbar, .scoreboard, .rules, .escalation-bar {
       border: 1px solid var(--line);
       border-radius: 14px;
       background: var(--panel);
@@ -140,6 +147,51 @@
     button:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
     button[aria-pressed="true"] { border-color: var(--amber); color: var(--amber); }
 
+    .escalation-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 16px;
+      margin-bottom: 12px;
+      border-color: rgba(255, 207, 105, .55);
+      background: linear-gradient(90deg, rgba(24, 34, 66, .95), rgba(45, 25, 74, .92));
+    }
+
+    .escalation-bar.visible { display: flex; }
+    .escalation-copy strong {
+      display: block;
+      color: var(--amber);
+      font: 800 13px/1.3 ui-monospace, SFMono-Regular, Consolas, monospace;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+    }
+    .escalation-copy span {
+      color: var(--ink);
+      font-size: 13px;
+    }
+    .escalation-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .btn-collect {
+      border-color: var(--teal);
+      background: rgba(35, 118, 104, .55);
+      color: #eafffa;
+    }
+    .btn-collect:hover {
+      background: rgba(48, 152, 134, .75);
+    }
+    .btn-escalate {
+      border-color: var(--amber);
+      background: rgba(154, 96, 24, .55);
+      color: #fff6df;
+    }
+    .btn-escalate:hover {
+      background: rgba(188, 118, 28, .78);
+    }
+
     .scoreboard {
       display: grid;
       grid-template-columns: 1fr auto 1fr;
@@ -169,6 +221,7 @@
       font: 700 11px ui-monospace, SFMono-Regular, Consolas, monospace;
       letter-spacing: .08em;
       white-space: nowrap;
+      text-align: center;
     }
 
     .pip-track {
@@ -201,11 +254,17 @@
     }
 
     .arena-frame {
+      position: relative;
       overflow: auto;
       border: 1px solid rgba(107, 145, 221, .28);
       border-radius: 16px;
       background: #060b18;
       box-shadow: 0 18px 70px rgba(0, 0, 0, .42);
+      transition: border-color .2s ease;
+    }
+    .arena-frame.drag-over {
+      border-color: var(--teal);
+      box-shadow: 0 0 0 2px rgba(81, 223, 199, .45), 0 18px 70px rgba(0, 0, 0, .42);
     }
 
     .overview-frame {
@@ -263,7 +322,7 @@
 
     @media (max-width: 720px) {
       header { align-items: flex-start; flex-direction: column; }
-      .toolbar { align-items: flex-start; flex-direction: column; }
+      .toolbar, .escalation-bar { align-items: flex-start; flex-direction: column; }
       .scoreboard { padding: 9px; }
       .player { flex-wrap: wrap; }
       .rules { grid-template-columns: 1fr; gap: 12px; }
@@ -279,8 +338,10 @@
         <h1>darkTetra05c <span style="color:#51dfc7">/</span> Draco Field</h1>
         <p class="subtitle">An orbitable 3D radial pathfield with seed-placement gameplay between two Shramm towers.</p>
       </div>
-      <a class="site-home" href="../">Back to Theoretics</a>
-      <div class="benchmark" title="Reference area from the pathfield site's EpDT benchmark">EpDT reference area: 116</div>
+      <div class="header-actions">
+        <a class="site-home" href="../">Back to Theoretics</a>
+        <div class="benchmark" id="stake-badge" title="Current multiplier & EpDT benchmark">EpDT area: 116 · Multiplier: 1×</div>
+      </div>
     </header>
 
     <section class="toolbar" aria-label="Game controls">
@@ -292,10 +353,13 @@
       <div class="buttons">
         <label class="mode-control" for="opponent-mode">Match Setup
           <select id="opponent-mode">
-            <option value="cpu" selected>1P vs. CPU</option>
+            <option value="cpu" selected>1P vs. CPU (2601)</option>
+            <option value="escalate">289 / FRACT 3× Escalation</option>
             <option value="local">Player 1 vs. Player 2</option>
           </select>
         </label>
+        <button id="gltf-import-button" type="button" title="Import any .glb or .gltf mesh (Draco or uncompressed)">Import glTF / Draco</button>
+        <input id="gltf-file-input" type="file" accept=".glb,.gltf,model/gltf-binary,model/gltf+json" hidden>
         <button id="veil-button" type="button" aria-pressed="false">Rarefact veil: off</button>
         <div class="camera-controls" aria-label="View controls">
           <button id="focus-button" type="button">Focus my cube</button>
@@ -305,25 +369,36 @@
       </div>
     </section>
 
+    <section class="escalation-bar" id="escalation-bar" aria-live="polite">
+      <div class="escalation-copy">
+        <strong id="escalation-title">289 / FRACT TRIGGERED · 1× WINNINGS LOCKED</strong>
+        <span id="escalation-detail">Bank your current winnings now, or enter a fresh Shramm field for 3× winnings.</span>
+      </div>
+      <div class="escalation-actions">
+        <button class="btn-collect" id="collect-button" type="button">Collect Winnings (1×)</button>
+        <button class="btn-escalate" id="escalate-button" type="button">Enter Fresh Field (3×)</button>
+      </div>
+    </section>
+
     <section class="scoreboard" aria-label="Match score">
       <div class="player">
         <span class="player-name p1" id="player-name-0">YOU</span>
-        <span class="player-score"><span id="score-0">0</span><small>/2601</small></span>
+        <span class="player-score"><span id="score-0">0</span><small id="target-0">/2601</small></span>
         <div class="pip-track" aria-label="Player 1 score progress">
           <div class="pip-fill p1" id="pips-0"></div>
         </div>
       </div>
-      <span class="versus">FIRST TO 2601</span>
+      <span class="versus" id="versus-label">FIRST TO 2601</span>
       <div class="player">
         <div class="pip-track" aria-label="Player 2 score progress">
           <div class="pip-fill p2" id="pips-1"></div>
         </div>
-        <span class="player-score"><span id="score-1">0</span><small>/2601</small></span>
+        <span class="player-score"><span id="score-1">0</span><small id="target-1">/2601</small></span>
         <span class="player-name p2" id="player-name-1">CPU</span>
       </div>
     </section>
 
-    <div class="arena-frame">
+    <div class="arena-frame" id="arena-frame">
       <canvas id="arena" width="1440" height="820" aria-label="Orbitable 3D field. Choose a cell in the active player's fixed-size cube to release a free orb."></canvas>
     </div>
     <figure class="overview-frame">
@@ -333,9 +408,9 @@
 
     <section class="rules" aria-label="Prototype rules">
       <p><strong>Release a free orb</strong>Approach any cell orb in your cube to magnify its embossed lens, then click to sprout a persistent 26-DVI path.</p>
-      <p><strong>Shramm tower</strong>Each fixed-size cube has clickable cells at Z<sub>0</sub> through Z<sub>Shramm&nbsp;Max</sub> (Z<sub>3</sub> in this prototype). Zoom changes only the view.</p>
-      <p><strong>Race to 2601</strong>Only the opponent's actually planted seed anchors score. Distinct seed contacts build toward 2601; FRACT knockback is visual.</p>
-      <p><strong>Orbital field</strong>Drag to rotate the yaw/pitch view, scroll to zoom. Rarefact organisms attract free orbs; neither they nor the field score.</p>
+      <p><strong>glTF / Draco origin</strong>Drop any <code>.glb</code> or <code>.gltf</code> onto the arena (or click Import) to extract Draco or raw vertex/node geometry onto the field.</p>
+      <p><strong>289 / FRACT 3× Ladder</strong>In Escalation mode, hitting a single 289 or FRACT lets you collect current winnings or risk them on a fresh field for 3×.</p>
+      <p><strong>Orbital field</strong>Drag to rotate yaw/pitch, scroll to zoom. Rarefact organisms attract free orbs; only placed opponent seeds score.</p>
     </section>
     <p id="asset-status" role="status">Loading Draco-derived x/z samples…</p>
     <p id="flow-status" role="status">kMotif: |3n − 2|, n = −2…5 → 8, 5, 2, 1, 4, 7, 10, 13 · 1:4:7 harmonics highlighted · directional field shading active.</p>
@@ -350,8 +425,9 @@
       const HEIGHT = 820;
       const GRID = 3;
       const SHRamm_MAX = 3;
-      const HITS_TO_WIN = 2601;
-      const POINTS_PER_SEED_CONTACT = 289; // 9 contacts = 2601; scales cleanly per distinct seed hit
+      const STANDARD_WIN_SCORE = 2601;
+      const ESCALATION_TRIGGER_SCORE = 289;
+      const POINTS_PER_SEED_CONTACT = 289;
       const ORB_PROXIMITY_RADIUS = 84;
       const KMOTIF_N_VALUES = Object.freeze([-2, -1, 0, 1, 2, 3, 4, 5]);
       const KMOTIF_VALUES = Object.freeze(KMOTIF_N_VALUES.map(n => Math.abs(3 * n - 2)));
@@ -370,7 +446,10 @@
       const OVERVIEW = { width: 720, height: 240, cx: 360, cy: 120, rx: 320, ry: 96 };
       const COLORS = ['#bd7cff', '#51dfc7'];
       const LIGHT_DIR = Object.freeze({ x: -0.48, y: -0.56, z: 0.67 });
+      const DRACO_DECODER_CDN = 'https://www.gstatic.com/draco/versioned/decoders/1.5.7/draco_decoder.js';
+
       const canvas = document.getElementById('arena');
+      const arenaFrame = document.getElementById('arena-frame');
       const ctx = canvas.getContext('2d');
       const overviewCanvas = document.getElementById('overview');
       const overviewCtx = overviewCanvas.getContext('2d');
@@ -381,6 +460,14 @@
       const estimateStatus = document.getElementById('estimate-status');
       const veilButton = document.getElementById('veil-button');
       const opponentMode = document.getElementById('opponent-mode');
+      const gltfImportButton = document.getElementById('gltf-import-button');
+      const gltfFileInput = document.getElementById('gltf-file-input');
+      const escalationBar = document.getElementById('escalation-bar');
+      const escalationTitle = document.getElementById('escalation-title');
+      const escalationDetail = document.getElementById('escalation-detail');
+      const collectButton = document.getElementById('collect-button');
+      const escalateButton = document.getElementById('escalate-button');
+      const stakeBadge = document.getElementById('stake-badge');
 
       const DVI_DIRECTIONS = [];
       for (let dx = -1; dx <= 1; dx++) {
@@ -402,6 +489,11 @@
         winner: null,
         veil: false,
         busy: false,
+        awaitingEscalationChoice: false,
+        escalationStage: 0,
+        currentMultiplier: 1,
+        bankedMultiplier: 0,
+        assetLabel: 'Draco-derived elevated orbital field',
         hover: null,
         pointer: null,
         preview: null,
@@ -428,6 +520,15 @@
       let flowAccumulator = 0;
       let lastFlowTime = null;
       let lastDrawTime = 0;
+      let dracoModulePromise = null;
+
+      function targetScoreForMode() {
+        return state.mode === 'escalate' ? ESCALATION_TRIGGER_SCORE : STANDARD_WIN_SCORE;
+      }
+
+      function isCpuTurn() {
+        return (state.mode === 'cpu' || state.mode === 'escalate') && state.turn === 1;
+      }
 
       function seededRandom(seed) {
         let value = seed >>> 0;
@@ -737,13 +838,13 @@
 
       function projectAssetPoints(rawPoints, maxPoints) {
         if (!Array.isArray(rawPoints) || rawPoints.length < 3) {
-          throw new Error('The Draco point asset did not contain enough mesh-node centers.');
+          throw new Error('The Draco/glTF asset did not contain enough spatial points.');
         }
         const stride = Math.max(1, Math.floor(rawPoints.length / maxPoints));
         const sampled = rawPoints.filter((_, index) => index % stride === 0).slice(0, maxPoints)
           .filter(point => Array.isArray(point) && point.length >= 3 &&
             Number.isFinite(point[0]) && Number.isFinite(point[2]));
-        if (sampled.length < 3) throw new Error('The Draco point asset contained invalid x/z coordinates.');
+        if (sampled.length < 3) throw new Error('The Draco/glTF asset contained invalid x/z coordinates.');
         const xValues = sampled.map(point => point[0]);
         const zValues = sampled.map(point => point[2]);
         const minX = Math.min(...xValues);
@@ -759,6 +860,278 @@
           x: (point[2] - midZ) / (spanZ / 2),
           y: (point[0] - midX) / (spanX / 2)
         }));
+      }
+
+      // Universal glTF 2.0 (.glb & .gltf) + KHR_draco_mesh_compression point & node extractor
+      function ensureDracoDecoder() {
+        if (dracoModulePromise) return dracoModulePromise;
+        dracoModulePromise = new Promise((resolve, reject) => {
+          if (typeof window.DracoDecoderModule === 'function') {
+            window.DracoDecoderModule().then(resolve).catch(reject);
+            return;
+          }
+          const script = document.createElement('script');
+          script.src = DRACO_DECODER_CDN;
+          script.async = true;
+          script.onload = () => {
+            if (typeof window.DracoDecoderModule !== 'function') {
+              reject(new Error('DracoDecoderModule unavailable after script load.'));
+              return;
+            }
+            window.DracoDecoderModule().then(resolve).catch(reject);
+          };
+          script.onerror = () => reject(new Error('Could not load Draco WASM/JS decoder from CDN.'));
+          document.head.appendChild(script);
+        });
+        return dracoModulePromise;
+      }
+
+      function decodeDataUriToBuffer(uri) {
+        const commaIndex = uri.indexOf(',');
+        if (commaIndex === -1) throw new Error('Malformed data URI buffer in glTF.');
+        const meta = uri.slice(0, commaIndex);
+        const data = uri.slice(commaIndex + 1);
+        if (meta.includes(';base64')) {
+          const binary = atob(data);
+          const bytes = new Uint8Array(binary.length);
+          for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+          return bytes.buffer;
+        }
+        return new TextEncoder().encode(decodeURIComponent(data)).buffer;
+      }
+
+      function mat4Multiply(a, b) {
+        const out = new Float64Array(16);
+        for (let col = 0; col < 4; col++) {
+          for (let row = 0; row < 4; row++) {
+            out[col * 4 + row] =
+              a[0 * 4 + row] * b[col * 4 + 0] +
+              a[1 * 4 + row] * b[col * 4 + 1] +
+              a[2 * 4 + row] * b[col * 4 + 2] +
+              a[3 * 4 + row] * b[col * 4 + 3];
+          }
+        }
+        return out;
+      }
+
+      function nodeLocalMatrix(node) {
+        if (Array.isArray(node.matrix) && node.matrix.length === 16) {
+          return Float64Array.from(node.matrix);
+        }
+        const t = node.translation || [0, 0, 0];
+        const r = node.rotation || [0, 0, 0, 1];
+        const s = node.scale || [1, 1, 1];
+        const [x, y, z, w] = r;
+        const x2 = x + x, y2 = y + y, z2 = z + z;
+        const xx = x * x2, xy = x * y2, xz = x * z2;
+        const yy = y * y2, yz = y * z2, zz = z * z2;
+        const wx = w * x2, wy = w * y2, wz = w * z2;
+        return Float64Array.from([
+          (1 - (yy + zz)) * s[0], (xy + wz) * s[0], (xz - wy) * s[0], 0,
+          (xy - wz) * s[1], (1 - (xx + zz)) * s[1], (yz + wx) * s[1], 0,
+          (xz + wy) * s[2], (yz - wx) * s[2], (1 - (xx + yy)) * s[2], 0,
+          t[0], t[1], t[2], 1
+        ]);
+      }
+
+      function transformVec3(m, x, y, z) {
+        return [
+          m[0] * x + m[4] * y + m[8] * z + m[12],
+          m[1] * x + m[5] * y + m[9] * z + m[13],
+          m[2] * x + m[6] * y + m[10] * z + m[14]
+        ];
+      }
+
+      function computeWorldMatrices(gltf) {
+        const nodes = gltf.nodes || [];
+        const worldMatrices = new Array(nodes.length);
+        const identity = Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+        const hasParent = new Set();
+        nodes.forEach(node => (node.children || []).forEach(child => hasParent.add(child)));
+        function traverse(nodeIndex, parentMat) {
+          const node = nodes[nodeIndex];
+          if (!node) return;
+          const worldMat = mat4Multiply(parentMat, nodeLocalMatrix(node));
+          worldMatrices[nodeIndex] = worldMat;
+          for (const childIndex of node.children || []) traverse(childIndex, worldMat);
+        }
+        nodes.forEach((_, idx) => {
+          if (!hasParent.has(idx)) traverse(idx, identity);
+        });
+        return worldMatrices;
+      }
+
+      async function extractPointsFromGltfArrayBuffer(arrayBuffer, fileName) {
+        const view = new DataView(arrayBuffer);
+        let gltf;
+        const buffers = [];
+
+        if (arrayBuffer.byteLength >= 12 && view.getUint32(0, true) === 0x46546C67) {
+          // Binary .glb container
+          let offset = 12;
+          while (offset + 8 <= arrayBuffer.byteLength) {
+            const chunkLength = view.getUint32(offset, true);
+            const chunkType = view.getUint32(offset + 4, true);
+            const chunkStart = offset + 8;
+            if (chunkType === 0x4E4F534A) {
+              const jsonText = new TextDecoder().decode(new Uint8Array(arrayBuffer, chunkStart, chunkLength));
+              gltf = JSON.parse(jsonText);
+            } else if (chunkType === 0x004E4942) {
+              buffers[0] = arrayBuffer.slice(chunkStart, chunkStart + chunkLength);
+            }
+            offset = chunkStart + chunkLength;
+          }
+        } else {
+          // JSON .gltf container
+          const jsonText = new TextDecoder().decode(new Uint8Array(arrayBuffer));
+          gltf = JSON.parse(jsonText);
+        }
+
+        if (!gltf || typeof gltf !== 'object') {
+          throw new Error('Invalid glTF/GLB header or JSON structure.');
+        }
+
+        for (let i = 0; i < (gltf.buffers || []).length; i++) {
+          if (buffers[i]) continue;
+          const bufDef = gltf.buffers[i];
+          if (bufDef.uri && bufDef.uri.startsWith('data:')) {
+            buffers[i] = decodeDataUriToBuffer(bufDef.uri);
+          } else {
+            throw new Error('External .bin URI in "' + fileName + '" is not embedded; export as self-contained .glb or embedded .gltf.');
+          }
+        }
+
+        const worldMatrices = computeWorldMatrices(gltf);
+        const extractedPoints = [];
+        let dracoPrimitiveCount = 0;
+        let rawPrimitiveCount = 0;
+        let dracoDecoder = null;
+
+        const meshToMatrices = new Map();
+        (gltf.nodes || []).forEach((node, idx) => {
+          if (Number.isInteger(node.mesh)) {
+            if (!meshToMatrices.has(node.mesh)) meshToMatrices.set(node.mesh, []);
+            meshToMatrices.get(node.mesh).push(worldMatrices[idx]);
+          }
+        });
+
+        for (let meshIndex = 0; meshIndex < (gltf.meshes || []).length; meshIndex++) {
+          const mesh = gltf.meshes[meshIndex];
+          const instances = meshToMatrices.get(meshIndex) || [null];
+          for (const primitive of mesh.primitives || []) {
+            const dracoExt = primitive.extensions && primitive.extensions.KHR_draco_mesh_compression;
+            let localPositions = [];
+
+            if (dracoExt) {
+              dracoPrimitiveCount++;
+              if (!dracoDecoder) dracoDecoder = await ensureDracoDecoder();
+              const bv = gltf.bufferViews[dracoExt.bufferView];
+              const rawBuf = buffers[bv.buffer || 0];
+              const slice = new Int8Array(rawBuf, bv.byteOffset || 0, bv.byteLength);
+              const decoder = new dracoDecoder.Decoder();
+              const buffer = new dracoDecoder.DecoderBuffer();
+              buffer.Init(slice, slice.length);
+              const geomType = decoder.GetEncodedGeometryType(buffer);
+              let dracoGeom = null;
+              if (geomType === dracoDecoder.TRIANGULAR_MESH) {
+                dracoGeom = new dracoDecoder.Mesh();
+                decoder.DecodeBufferToMesh(buffer, dracoGeom);
+              } else if (geomType === dracoDecoder.POINT_CLOUD) {
+                dracoGeom = new dracoDecoder.PointCloud();
+                decoder.DecodeBufferToPointCloud(buffer, dracoGeom);
+              }
+              if (dracoGeom) {
+                const posAttrId = dracoExt.attributes && Number.isInteger(dracoExt.attributes.POSITION)
+                  ? dracoExt.attributes.POSITION
+                  : decoder.GetAttributeId(dracoGeom, dracoDecoder.POSITION);
+                if (posAttrId >= 0) {
+                  const posAttr = decoder.GetAttribute(dracoGeom, posAttrId);
+                  const numPoints = dracoGeom.num_points();
+                  const stride = Math.max(1, Math.floor(numPoints / 2400));
+                  const attrData = new dracoDecoder.DracoFloat32Array();
+                  decoder.GetAttributeFloatForAllPoints(dracoGeom, posAttr, attrData);
+                  for (let p = 0; p < numPoints; p += stride) {
+                    localPositions.push([
+                      attrData.GetValue(p * 3),
+                      attrData.GetValue(p * 3 + 1),
+                      attrData.GetValue(p * 3 + 2)
+                    ]);
+                  }
+                  dracoDecoder.destroy(attrData);
+                }
+                dracoDecoder.destroy(dracoGeom);
+              }
+              dracoDecoder.destroy(buffer);
+              dracoDecoder.destroy(decoder);
+            } else if (primitive.attributes && Number.isInteger(primitive.attributes.POSITION)) {
+              rawPrimitiveCount++;
+              const accessor = gltf.accessors[primitive.attributes.POSITION];
+              const bv = gltf.bufferViews[accessor.bufferView];
+              const rawBuf = buffers[bv.buffer || 0];
+              const byteOffset = (bv.byteOffset || 0) + (accessor.byteOffset || 0);
+              const byteStride = bv.byteStride || 12;
+              const dv = new DataView(rawBuf);
+              const stride = Math.max(1, Math.floor(accessor.count / 2400));
+              for (let p = 0; p < accessor.count; p += stride) {
+                const base = byteOffset + p * byteStride;
+                if (base + 12 <= rawBuf.byteLength) {
+                  localPositions.push([
+                    dv.getFloat32(base, true),
+                    dv.getFloat32(base + 4, true),
+                    dv.getFloat32(base + 8, true)
+                  ]);
+                }
+              }
+            }
+
+            for (const mat of instances) {
+              for (const pos of localPositions) {
+                extractedPoints.push(mat ? transformVec3(mat, pos[0], pos[1], pos[2]) : pos);
+              }
+            }
+          }
+        }
+
+        // Fallback to node origin transforms if the glTF only contains empty hierarchy nodes
+        if (extractedPoints.length < 3) {
+          for (const mat of worldMatrices) {
+            if (mat) extractedPoints.push([mat[12], mat[13], mat[14]]);
+          }
+        }
+
+        return {
+          points: extractedPoints,
+          dracoPrimitiveCount,
+          rawPrimitiveCount,
+          nodeCount: (gltf.nodes || []).length
+        };
+      }
+
+      async function importGltfFile(file) {
+        if (!file) return;
+        assetStatus.classList.remove('error');
+        assetStatus.textContent = 'Decoding glTF / Draco origin "' + file.name + '"…';
+        try {
+          const buffer = await file.arrayBuffer();
+          const parsed = await extractPointsFromGltfArrayBuffer(buffer, file.name);
+          state.fieldPoints = projectAssetPoints(parsed.points, 1400);
+          state.fieldEdges = makeMeshEdges(state.fieldPoints);
+          state.fallback = false;
+          refreshCubeAssetization();
+          const codecLabel = parsed.dracoPrimitiveCount > 0
+            ? 'KHR_draco_mesh_compression (' + parsed.dracoPrimitiveCount + ' primitives)'
+            : (parsed.rawPrimitiveCount > 0
+              ? 'uncompressed glTF mesh (' + parsed.rawPrimitiveCount + ' primitives)'
+              : 'node transform hierarchy (' + parsed.nodeCount + ' nodes)');
+          state.assetLabel = file.name + ' [' + codecLabel + ']';
+          assetStatus.textContent = 'Ported glTF origin "' + file.name + '" · ' +
+            state.fieldPoints.length + ' projected x/z vertices from ' + parsed.points.length +
+            ' sampled points (' + codecLabel + ') · 26 DVI neighbors.';
+          draw(performance.now());
+        } catch (error) {
+          assetStatus.classList.add('error');
+          assetStatus.textContent = 'glTF / Draco import failed (' + error.message + ').';
+        }
       }
 
       function buildCubeAssetization(playerIndex, fieldPoints) {
@@ -1021,7 +1394,7 @@
         const direction = playerIndex === 0 ? 1 : -1;
         const start = cellWorldPoint(playerIndex, cell.x, cell.y, cell.z);
         const seed = (turnNumber * 7919 + playerIndex * 131 + cell.x * 17 +
-          cell.y * 31 + cell.z * 47 + 1) >>> 0;
+          cell.y * 31 + cell.z * 47 + 1 + state.escalationStage * 9973) >>> 0;
         const random = seededRandom(seed);
         const target = {
           x: players[opponentIndex].worldX + direction * (CUBE_HALF + 1.1),
@@ -1076,7 +1449,7 @@
       function resolveShot(playerIndex, cell, turnNumber) {
         const opponentIndex = 1 - playerIndex;
         const opponentSeeds = state.seeds.filter(seed => seed.playerIndex === opponentIndex);
-        const cacheKey = shotCacheKey(playerIndex, cell, turnNumber, opponentSeeds);
+        const cacheKey = shotCacheKey(playerIndex, cell, turnNumber + state.escalationStage * 1000, opponentSeeds);
         const cachedBasis = sdphCache.graphTurnbasis[cacheKey];
         const cachedTheta = sdphCache.theta[cacheKey];
         if (cachedBasis && Array.isArray(cachedBasis.path) && cachedBasis.path.length === 27 &&
@@ -1127,47 +1500,99 @@
       }
 
       function playerLabel(index) {
-        if (state.mode === 'cpu') return index === 0 ? 'YOU' : 'CPU';
+        if (state.mode === 'cpu' || state.mode === 'escalate') return index === 0 ? 'YOU' : 'CPU';
         return 'PLAYER ' + (index + 1);
       }
 
-      function awardSeedScore(playerIndex, hitSeedIds) {
+      function awardSeedScore(playerIndex, hitSeedIds, fracturedCount) {
         const distinctHits = new Set(hitSeedIds).size;
         const points = distinctHits * POINTS_PER_SEED_CONTACT;
-        players[playerIndex].score = Math.min(HITS_TO_WIN, players[playerIndex].score + points);
-        if (players[playerIndex].score >= HITS_TO_WIN) state.winner = playerIndex;
+        const winTarget = targetScoreForMode();
+        players[playerIndex].score = Math.min(winTarget, players[playerIndex].score + points);
+
+        if (state.mode === 'escalate') {
+          if (playerIndex === 0 && (points >= ESCALATION_TRIGGER_SCORE || fracturedCount > 0)) {
+            state.awaitingEscalationChoice = true;
+          } else if (playerIndex === 1 && (points >= ESCALATION_TRIGGER_SCORE || fracturedCount > 0)) {
+            state.winner = 1;
+            state.currentMultiplier = 0;
+          }
+        } else if (players[playerIndex].score >= winTarget) {
+          state.winner = playerIndex;
+        }
         return points;
       }
 
+      function updateStakeBadge() {
+        if (state.mode === 'escalate') {
+          stakeBadge.textContent = 'Field #' + (state.escalationStage + 1) +
+            ' · Active Stake: ' + state.currentMultiplier + '×' +
+            (state.bankedMultiplier > 0 ? ' · Banked: ' + state.bankedMultiplier + '×' : '');
+        } else {
+          stakeBadge.textContent = 'EpDT reference area: 116';
+        }
+      }
+
+      function syncEscalationBanner() {
+        updateStakeBadge();
+        if (state.mode === 'escalate' && state.awaitingEscalationChoice && state.winner === null) {
+          const nextMult = state.currentMultiplier * 3;
+          escalationTitle.textContent = '289 / FRACT HIT · ' + state.currentMultiplier + '× WINNINGS UNLOCKED';
+          escalationDetail.textContent = 'Collect ' + state.currentMultiplier +
+            '× winnings right now, or enter a fresh Shramm field with ' + nextMult + '× winnings on the line (busts to 0× if CPU hits 289 first).';
+          collectButton.textContent = 'Collect Winnings (' + state.currentMultiplier + '×)';
+          escalateButton.textContent = 'Enter Fresh Field (' + nextMult + '×)';
+          escalationBar.classList.add('visible');
+        } else {
+          escalationBar.classList.remove('visible');
+        }
+      }
+
       function updateScoreboard() {
+        const winTarget = targetScoreForMode();
+        document.getElementById('versus-label').textContent = state.mode === 'escalate'
+          ? 'FIRST TO 289 / FRACT (' + state.currentMultiplier + '×)'
+          : 'FIRST TO 2601';
         players.forEach((player, index) => {
           document.getElementById('player-name-' + index).textContent = playerLabel(index);
           document.getElementById('score-' + index).textContent = player.score;
+          document.getElementById('target-' + index).textContent = '/' + winTarget;
           const fill = document.getElementById('pips-' + index);
           if (fill) {
-            const pct = Math.min(100, (player.score / HITS_TO_WIN) * 100);
+            const pct = Math.min(100, (player.score / winTarget) * 100);
             fill.style.width = pct.toFixed(2) + '%';
           }
         });
+        syncEscalationBanner();
       }
 
       function updateTurnUi(message) {
         const player = players[state.turn];
-        if (state.winner !== null) {
-          status.textContent = playerLabel(state.winner) + ' reaches 2601 and wins the match!';
-        } else if (state.mode === 'cpu' && state.turn === 1) {
+        if (state.awaitingEscalationChoice) {
+          status.textContent = '289 / FRACT scored! Choose: Collect ' + state.currentMultiplier +
+            '× or risk for ' + (state.currentMultiplier * 3) + '× on a fresh field.';
+        } else if (state.winner !== null) {
+          if (state.mode === 'escalate') {
+            status.textContent = state.winner === 0
+              ? 'Collected ' + state.bankedMultiplier + '× winnings! Reset match to play another run.'
+              : 'CPU hit 289 / FRACT on Field #' + (state.escalationStage + 1) + ' — stake busted to 0×.';
+          } else {
+            status.textContent = playerLabel(state.winner) + ' reaches 2601 and wins the match!';
+          }
+        } else if (isCpuTurn()) {
           status.textContent = state.busy ? 'CPU is planting a seed…' : 'CPU turn';
-        } else if (state.mode === 'cpu') {
+        } else if (state.mode === 'cpu' || state.mode === 'escalate') {
           status.textContent = state.busy ? 'Your seed path is tracing…' : 'Your turn';
         } else {
           status.textContent = player.name + (state.busy ? ' — planting…' : "'s turn");
         }
         if (message) detail.textContent = message;
+        else if (state.awaitingEscalationChoice) detail.textContent = 'Field paused — select Collect Winnings or Enter Fresh Field (3×) above.';
         else if (state.winner !== null) detail.textContent = 'Reset the match to play again.';
         else detail.textContent = state.busy
           ? 'Only placed opponent seed anchors score. FRACT knocks contacted targets visibly without moving their hitboxes.'
           : 'Approach a selection orb in your fixed-size cube to magnify it and release a free orb.';
-        opponentMode.disabled = state.busy && state.winner === null;
+        opponentMode.disabled = (state.busy || state.awaitingEscalationChoice) && state.winner === null;
         document.querySelectorAll('.player-name').forEach((label, index) => {
           label.style.opacity = state.winner === null && state.turn !== index ? '.48' : '1';
         });
@@ -1194,7 +1619,6 @@
         ctx.fillStyle = background;
         ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
-        // Directional top-left key light wash
         const keyLight = ctx.createRadialGradient(WIDTH * 0.24, HEIGHT * 0.14, 10, WIDTH * 0.34, HEIGHT * 0.28, WIDTH * 0.78);
         keyLight.addColorStop(0, 'rgba(132, 184, 255, .13)');
         keyLight.addColorStop(.45, 'rgba(64, 114, 196, .06)');
@@ -1251,7 +1675,6 @@
           ctx.stroke();
         }
 
-        // Lit vs. shadow-side hairline mesh edges for subtle 3D elevation relief
         const edges = state.fieldEdges.slice().sort((left, right) =>
           (projected[right[0]].depth + projected[right[1]].depth) -
           (projected[left[0]].depth + projected[left[1]].depth));
@@ -1319,7 +1742,6 @@
           const freeOrb = particle.kind === 'free-orb';
           const trailPoints = particle.trail.map(point => worldToScreen(point));
 
-          // Sleek tapered multi-segment ribbon instead of thick uniform stroke
           if (trailPoints.length > 1) {
             const count = trailPoints.length - 1;
             for (let i = 0; i < count; i++) {
@@ -1488,7 +1910,6 @@
       function drawEmbossedSelectionOrb(cx, cy, radius, color, active, proximity, isHover, isShotStart) {
         ctx.save();
 
-        // Outer ambient halo when magnified by proximity
         if (proximity > 0.04) {
           const haloRadius = radius * (1.75 + proximity * 0.45);
           const halo = ctx.createRadialGradient(cx, cy, radius * 0.5, cx, cy, haloRadius);
@@ -1500,7 +1921,6 @@
           ctx.fill();
         }
 
-        // Embossed outer socket depression (dark rim top-left, lit rim bottom-right)
         if (active || proximity > 0.05) {
           const socketRadius = radius + 2.2 + proximity * 1.6;
           const socketGrad = ctx.createLinearGradient(
@@ -1516,7 +1936,6 @@
           ctx.fill();
         }
 
-        // Raised 3D embossed sphere body with directional top-left specular highlight
         const specX = cx - radius * 0.34;
         const specY = cy - radius * 0.34;
         const sphereGrad = ctx.createRadialGradient(specX, specY, radius * 0.08, cx, cy, radius);
@@ -1543,7 +1962,6 @@
         ctx.shadowOffsetX = 0;
         ctx.shadowOffsetY = 0;
 
-        // Crisp embossed bevel ring
         const bevelGrad = ctx.createLinearGradient(cx - radius, cy - radius, cx + radius, cy + radius);
         bevelGrad.addColorStop(0, 'rgba(255, 255, 255, ' + (active ? (0.45 + proximity * 0.5) : 0.2) + ')');
         bevelGrad.addColorStop(0.55, color + (active ? 'aa' : '44'));
@@ -1554,7 +1972,6 @@
         ctx.lineWidth = 1 + proximity * 1.1;
         ctx.stroke();
 
-        // Precision reticle ring when magnified near cursor
         if (proximity > 0.22 && active) {
           ctx.beginPath();
           ctx.arc(cx, cy, radius + 4.5 + proximity * 2, 0, Math.PI * 2);
@@ -1578,7 +1995,7 @@
 
       function drawCube(playerIndex, now) {
         const player = players[playerIndex];
-        const active = state.turn === playerIndex && state.winner === null;
+        const active = state.turn === playerIndex && state.winner === null && !state.awaitingEscalationChoice;
         const color = COLORS[playerIndex];
         const cellPositions = getCubeCells(playerIndex);
         ctx.save();
@@ -1621,7 +2038,6 @@
         ctx.stroke();
         ctx.shadowBlur = 0;
 
-        // Layer rails show the Shramm tower's Z0-to-Zmax base.
         for (let z = 0; z <= SHRamm_MAX; z++) {
           const left = worldToScreen({ x: player.worldX - CUBE_HALF, y: 0, z });
           const right = worldToScreen({ x: player.worldX + CUBE_HALF, y: 0, z });
@@ -1635,7 +2051,6 @@
 
         drawCubeAssetization(playerIndex, now);
 
-        // Sort cells back-to-front and compute radial proximity magnification for the active cast
         const decoratedCells = cellPositions.map(cell => {
           const isHover = Boolean(state.hover && state.hover.playerIndex === playerIndex &&
             state.hover.x === cell.x && state.hover.y === cell.y && state.hover.z === cell.z);
@@ -1646,7 +2061,7 @@
             const dist = Math.hypot(cell.screen.x - state.pointer.x, cell.screen.y - state.pointer.y);
             if (dist < ORB_PROXIMITY_RADIUS) {
               const t = 1 - dist / ORB_PROXIMITY_RADIUS;
-              proximity = t * t * (3 - 2 * t); // smoothstep radial magnification curve
+              proximity = t * t * (3 - 2 * t);
             }
           }
           if (isHover) proximity = Math.max(proximity, 1);
@@ -1879,7 +2294,7 @@
 
         players.forEach((player, index) => {
           const x = OVERVIEW.cx + player.worldX / 13 * OVERVIEW.rx;
-          const active = state.turn === index && state.winner === null;
+          const active = state.turn === index && state.winner === null && !state.awaitingEscalationChoice;
           view.fillStyle = COLORS[index] + (active ? '' : '88');
           view.strokeStyle = active ? '#ffffff' : COLORS[index];
           view.lineWidth = active ? 1.6 : 0.9;
@@ -1925,15 +2340,16 @@
       }
 
       function chooseCpuCell(turnNumber) {
-        const random = seededRandom((turnNumber * 104729 + 0x5D1) >>> 0);
+        const random = seededRandom((turnNumber * 104729 + 0x5D1 + state.escalationStage * 4099) >>> 0);
         let bestCell = {
           x: Math.floor(random() * GRID),
           y: Math.floor(random() * GRID),
           z: Math.floor(random() * (SHRamm_MAX + 1))
         };
         let bestHits = -1;
-        // Sample 8 candidate placements so the CPU actively hunts player seeds
-        for (let sample = 0; sample < 8; sample++) {
+        // Higher escalation stages apply sharper CPU seed-hunting pressure (~32.7% player survival calibration)
+        const sampleCount = state.mode === 'escalate' ? (10 + state.escalationStage * 4) : 8;
+        for (let sample = 0; sample < sampleCount; sample++) {
           const candidate = {
             x: Math.floor(random() * GRID),
             y: Math.floor(random() * GRID),
@@ -1949,13 +2365,13 @@
       }
 
       function scheduleCpuTurn() {
-        if (state.mode !== 'cpu' || state.turn !== 1 || state.winner !== null || state.busy) return;
+        if (!isCpuTurn() || state.winner !== null || state.awaitingEscalationChoice || state.busy) return;
         state.busy = true;
         updateTurnUi('CPU is choosing a seed location in its own cube…');
         draw(performance.now());
         cpuTimer = window.setTimeout(() => {
           cpuTimer = null;
-          if (state.mode !== 'cpu' || state.turn !== 1 || state.winner !== null) {
+          if (!isCpuTurn() || state.winner !== null || state.awaitingEscalationChoice) {
             state.busy = false;
             updateTurnUi();
             return;
@@ -1965,8 +2381,31 @@
         }, 550);
       }
 
+      function resetFieldState(preserveEscalation) {
+        if (shotTimer !== null) window.clearTimeout(shotTimer);
+        if (cpuTimer !== null) window.clearTimeout(cpuTimer);
+        shotTimer = null;
+        cpuTimer = null;
+        players.forEach(player => { player.score = 0; });
+        state.turn = 0;
+        state.turnNumber = 0;
+        state.winner = null;
+        state.busy = false;
+        state.awaitingEscalationChoice = false;
+        state.hover = null;
+        state.shot = null;
+        state.seeds = [];
+        state.freeOrbs = [];
+        if (!preserveEscalation) {
+          state.escalationStage = 0;
+          state.currentMultiplier = 1;
+          state.bankedMultiplier = 0;
+        }
+        updateScoreboard();
+      }
+
       function placeSeed(cell) {
-        if (state.busy || state.winner !== null || !cell) return;
+        if (state.busy || state.winner !== null || state.awaitingEscalationChoice || !cell) return;
         const playerIndex = state.turn;
         const shot = resolveShot(playerIndex, cell, state.turnNumber);
         const seedId = 'seed-p' + playerIndex + '-t' + state.turnNumber + '-c' +
@@ -1976,11 +2415,11 @@
         state.shot = shot;
         state.busy = true;
         state.hover = null;
-        shot.score = awardSeedScore(playerIndex, shot.hitSeedIds);
-        shot.hit = shot.score > 0;
         const hitSeedSet = new Set(shot.hitSeedIds);
         const fracturedSeedCount = state.seeds.filter(seed =>
           hitSeedSet.has(seed.id) && applyFract(seed, shot.path, placedAt)).length;
+        shot.score = awardSeedScore(playerIndex, shot.hitSeedIds, fracturedSeedCount);
+        shot.hit = shot.score > 0;
         state.seeds.push({
           id: seedId,
           playerIndex,
@@ -2007,12 +2446,13 @@
         });
         state.turnNumber++;
         updateScoreboard();
+        const winTarget = targetScoreForMode();
         const coordText = 'x' + (cell.x + 1) + ' · y' + (cell.y + 1) + ' · Z' + cell.z;
         const distinctContacts = new Set(shot.hitSeedIds).size;
         const scoreText = shot.score === 0
           ? 'Path contacted no planted opponent seeds; no points.'
           : 'Path contacted ' + distinctContacts + ' planted opponent seed' + (distinctContacts === 1 ? '' : 's') +
-            ' (+' + shot.score + ' pts; ' + players[playerIndex].score + '/' + HITS_TO_WIN + ')' +
+            ' (+' + shot.score + ' pts; ' + players[playerIndex].score + '/' + winTarget + ')' +
             (fracturedSeedCount ? ' · FRACT knocked ' + fracturedSeedCount +
               ' target' + (fracturedSeedCount === 1 ? '' : 's') + ' pinball-style.' : '.');
         updateTurnUi(playerLabel(playerIndex) + ' released a free orb from ' + coordText +
@@ -2022,14 +2462,62 @@
         shotTimer = window.setTimeout(() => {
           shotTimer = null;
           state.busy = false;
-          if (state.winner === null) state.turn = 1 - playerIndex;
-          updateTurnUi(state.winner === null && !(state.mode === 'cpu' && state.turn === 1)
+          if (state.winner === null && !state.awaitingEscalationChoice) state.turn = 1 - playerIndex;
+          updateScoreboard();
+          updateTurnUi(state.winner === null && !state.awaitingEscalationChoice && !isCpuTurn()
             ? playerLabel(state.turn) + ' is up. Approach a selection orb in your cube to magnify and release.'
             : null);
           draw(performance.now());
-          if (state.winner === null && state.mode === 'cpu' && state.turn === 1) scheduleCpuTurn();
+          if (state.winner === null && !state.awaitingEscalationChoice && isCpuTurn()) scheduleCpuTurn();
         }, 950);
       }
+
+      collectButton.addEventListener('click', () => {
+        if (!state.awaitingEscalationChoice) return;
+        state.awaitingEscalationChoice = false;
+        state.bankedMultiplier = state.currentMultiplier;
+        state.winner = 0;
+        updateScoreboard();
+        updateTurnUi('Collected ' + state.bankedMultiplier + '× winnings on Field #' +
+          (state.escalationStage + 1) + '! Click Reset match to start a new run.');
+        draw(performance.now());
+      });
+
+      escalateButton.addEventListener('click', () => {
+        if (!state.awaitingEscalationChoice) return;
+        state.escalationStage++;
+        state.currentMultiplier *= 3;
+        resetFieldState(true);
+        updateTurnUi('Fresh Field #' + (state.escalationStage + 1) + ' spawned at ' +
+          state.currentMultiplier + '× winnings! First to 289 / FRACT takes the field.');
+        draw(performance.now());
+      });
+
+      gltfImportButton.addEventListener('click', () => {
+        gltfFileInput.value = '';
+        gltfFileInput.click();
+      });
+
+      gltfFileInput.addEventListener('change', event => {
+        const file = event.target.files && event.target.files[0];
+        if (file) importGltfFile(file);
+      });
+
+      arenaFrame.addEventListener('dragover', event => {
+        event.preventDefault();
+        arenaFrame.classList.add('drag-over');
+      });
+
+      arenaFrame.addEventListener('dragleave', () => {
+        arenaFrame.classList.remove('drag-over');
+      });
+
+      arenaFrame.addEventListener('drop', event => {
+        event.preventDefault();
+        arenaFrame.classList.remove('drag-over');
+        const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
+        if (file) importGltfFile(file);
+      });
 
       canvas.addEventListener('pointermove', event => {
         const point = getCanvasPosition(event);
@@ -2050,7 +2538,7 @@
           return;
         }
         const previousHover = state.hover;
-        const canInteract = state.winner === null && !state.busy && !(state.mode === 'cpu' && state.turn === 1);
+        const canInteract = state.winner === null && !state.busy && !state.awaitingEscalationChoice && !isCpuTurn();
         const cell = canInteract ? closestCell(state.turn, point.x, point.y) : null;
         state.hover = canInteract
           ? (cell ? { playerIndex: state.turn, ...cell } : null)
@@ -2106,8 +2594,8 @@
           suppressNextClick = false;
           return;
         }
-        if (state.busy || state.winner !== null) return;
-        if (state.mode === 'cpu' && state.turn === 1) return;
+        if (state.busy || state.winner !== null || state.awaitingEscalationChoice) return;
+        if (isCpuTurn()) return;
         const point = getCanvasPosition(event);
         placeSeed(closestCell(state.turn, point.x, point.y));
       });
@@ -2118,7 +2606,7 @@
         veilButton.textContent = 'Rarefact veil: ' + (state.veil ? 'on' : 'off');
         if (state.veil) {
           detail.textContent = 'Rarefact organisms attract free orbs; only placed opponent seeds remain scoring targets.';
-        } else if (!state.busy) {
+        } else if (!state.busy && !state.awaitingEscalationChoice) {
           detail.textContent = 'Choose a cell in your fixed-size cube to release a free orb; orbit and zoom change only the view.';
         }
         draw(performance.now());
@@ -2151,36 +2639,24 @@
       }, { passive: false });
 
       document.getElementById('reset-button').addEventListener('click', () => {
-        if (shotTimer !== null) window.clearTimeout(shotTimer);
-        if (cpuTimer !== null) window.clearTimeout(cpuTimer);
-        shotTimer = null;
-        cpuTimer = null;
-        players.forEach(player => { player.score = 0; });
-        state.turn = 0;
-        state.turnNumber = 0;
-        state.winner = null;
-        state.busy = false;
-        state.hover = null;
-        state.shot = null;
-        state.seeds = [];
-        state.freeOrbs = [];
-        updateScoreboard();
-        updateTurnUi('Player 1 begins. Approach a selection orb in the purple cube to magnify and release.');
+        resetFieldState(false);
+        updateTurnUi(state.mode === 'escalate'
+          ? '289 / FRACT 3× Escalation started at 1×. Score a single 289 or FRACT to unlock Collect vs. 3× Fresh Field.'
+          : 'Player 1 begins. Approach a selection orb in the purple cube to magnify and release.');
         draw(performance.now());
       });
 
       opponentMode.addEventListener('change', () => {
-        if (state.busy && state.winner === null) {
+        if ((state.busy || state.awaitingEscalationChoice) && state.winner === null) {
           opponentMode.value = state.mode;
           return;
         }
-        if (cpuTimer !== null) window.clearTimeout(cpuTimer);
-        cpuTimer = null;
-        state.mode = opponentMode.value === 'local' ? 'local' : 'cpu';
-        updateScoreboard();
-        updateTurnUi();
+        state.mode = ['local', 'escalate'].includes(opponentMode.value) ? opponentMode.value : 'cpu';
+        resetFieldState(false);
+        updateTurnUi(state.mode === 'escalate'
+          ? '289 / FRACT 3× Escalation active. Hit 289 or FRACT to collect 1× or enter a fresh field for 3×.'
+          : null);
         draw(performance.now());
-        if (state.mode === 'cpu' && state.turn === 1 && state.winner === null) scheduleCpuTurn();
       });
 
       veilButton.setAttribute('aria-pressed', 'false');
@@ -2200,7 +2676,7 @@
           refreshCubeAssetization();
           const total = Number.isFinite(asset.sourceNodeCount) ? asset.sourceNodeCount : asset.points.length;
           assetStatus.textContent = 'Draco-derived elevated orbital field · ' + state.fieldPoints.length +
-            ' x/z samples rendered from ' + total + ' mesh-node transforms · 26 DVI neighbors.';
+            ' x/z samples rendered from ' + total + ' mesh-node transforms · 26 DVI neighbors · drop any .glb/.gltf to override.';
           draw(performance.now());
         })
         .catch(error => {
@@ -2210,7 +2686,7 @@
           refreshCubeAssetization();
           assetStatus.classList.add('error');
           assetStatus.textContent = 'Draco sample unavailable (' + error.message +
-            ') · using procedural radial field; the game remains playable.';
+            ') · using procedural radial field; drop any .glb/.gltf onto the arena to port custom mesh geometry.';
           console.warn('Using procedural radial field fallback:', error);
           draw(performance.now());
         });
@@ -2221,6 +2697,8 @@
         kmotifValues: KMOTIF_VALUES,
         kmotifHarmonics: KMOTIF_HARMONICS,
         projectAssetPoints,
+        extractPointsFromGltfArrayBuffer,
+        importGltfFile,
         createTrajectory,
         segmentIntersectsSphere,
         fieldHeight,
