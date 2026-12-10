@@ -19,7 +19,7 @@
       --danger: #ff7b93;
     }
 
-    * { box-sizing: border-box; }
+    *, *::before, *::after { box-sizing: border-box; }
 
     body {
       margin: 0;
@@ -255,7 +255,7 @@
 
     .arena-frame {
       position: relative;
-      overflow: auto;
+      overflow: hidden;
       border: 1px solid rgba(107, 145, 221, .28);
       border-radius: 16px;
       background: #060b18;
@@ -286,10 +286,12 @@
     canvas {
       display: block;
       width: 100%;
-      min-width: 850px;
       height: auto;
       aspect-ratio: 1440 / 820;
       cursor: crosshair;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
     }
 
     #overview {
@@ -298,6 +300,7 @@
       aspect-ratio: 720 / 240;
       border-radius: 9px;
       cursor: default;
+      touch-action: auto;
     }
 
     .rules {
@@ -321,10 +324,12 @@
     #asset-status.error, #cache-status.error { color: var(--amber); }
 
     @media (max-width: 720px) {
-      header { align-items: flex-start; flex-direction: column; }
+      body { padding: 14px 10px 28px; }
+      header { align-items: flex-start; flex-direction: column; gap: 10px; }
       .toolbar, .escalation-bar { align-items: flex-start; flex-direction: column; }
       .scoreboard { padding: 9px; }
       .player { flex-wrap: wrap; }
+      canvas#arena { aspect-ratio: 4 / 3; }
       .rules { grid-template-columns: 1fr; gap: 12px; }
       .benchmark { white-space: normal; }
     }
@@ -336,7 +341,7 @@
       <div>
         <p class="eyebrow">Local prototype · 3D Orbiting Pathfield</p>
         <h1>darkTetra05c <span style="color:#51dfc7">/</span> Draco Field</h1>
-        <p class="subtitle">An orbitable 3D radial pathfield with seed-placement gameplay between two Shramm towers.</p>
+        <p class="subtitle">An orbitable 3D radial pathfield with seed-placement gameplay between two Shramm clusters.</p>
       </div>
       <div class="header-actions">
         <a class="site-home" href="../">Back to Theoretics</a>
@@ -347,8 +352,8 @@
     <section class="toolbar" aria-label="Game controls">
       <div class="turn-copy" aria-live="polite">
         <p id="turn-label">Player 1's turn</p>
-        <p id="turn-detail">Choose a cell in your cube to release a free orb. Its 26-DVI path sprouts across the field.</p>
-        <p id="estimate-status" role="status">Approach a cube selection orb to magnify and inspect DVI path cost, placed-seed contacts, and defense.</p>
+        <p id="turn-detail">Choose an orb in your cluster to release a free orb. Its 26-DVI path sprouts across the field.</p>
+        <p id="estimate-status" role="status">Approach a selection orb to magnify and inspect DVI path cost, placed-seed contacts, and defense.</p>
       </div>
       <div class="buttons">
         <label class="mode-control" for="opponent-mode">Match Setup
@@ -362,7 +367,7 @@
         <input id="gltf-file-input" type="file" accept=".glb,.gltf,model/gltf-binary,model/gltf+json" hidden>
         <button id="veil-button" type="button" aria-pressed="false">Rarefact veil: off</button>
         <div class="camera-controls" aria-label="View controls">
-          <button id="focus-button" type="button">Focus my cube</button>
+          <button id="focus-button" type="button">Focus my cluster</button>
           <button id="field-button" type="button">Full field</button>
         </div>
         <button id="reset-button" type="button">Reset match</button>
@@ -399,18 +404,18 @@
     </section>
 
     <div class="arena-frame" id="arena-frame">
-      <canvas id="arena" width="1440" height="820" aria-label="Orbitable 3D field. Choose a cell in the active player's fixed-size cube to release a free orb."></canvas>
+      <canvas id="arena" width="1440" height="820" aria-label="Orbitable 3D field. Choose an orb in the active player's cluster to release a free orb."></canvas>
     </div>
     <figure class="overview-frame">
-      <figcaption>Overview · both cubes · full radial field</figcaption>
-      <canvas id="overview" width="720" height="240" aria-label="Overview showing both player cubes and the complete radial field."></canvas>
+      <figcaption>Overview · both clusters · full radial field</figcaption>
+      <canvas id="overview" width="720" height="240" aria-label="Overview showing both player clusters and the complete radial field."></canvas>
     </figure>
 
     <section class="rules" aria-label="Prototype rules">
-      <p><strong>Release a free orb</strong>Approach any cell orb in your cube to magnify its embossed lens, then click to sprout a persistent 26-DVI path.</p>
+      <p><strong>Release a free orb</strong>Approach any selection orb in your cluster to magnify its embossed lens, then tap or click to sprout a persistent 26-DVI path.</p>
       <p><strong>3D glTF / Draco origin</strong>Drop any <code>.glb</code> or <code>.gltf</code> onto the arena (or click Import) to render its true 3D elevation and triangle mesh on the field.</p>
       <p><strong>289 / FRACT 3× Ladder</strong>In Escalation mode, hitting a single 289 or FRACT lets you collect current winnings or risk them on a fresh field for 3×.</p>
-      <p><strong>Orbital field</strong>Drag to rotate yaw/pitch, scroll to zoom. Rarefact organisms attract free orbs; only placed opponent seeds score.</p>
+      <p><strong>Touch &amp; orbital field</strong>Drag with 1 finger to orbit yaw/pitch, pinch or use 2 fingers to zoom and pan. Rarefact organisms attract free orbs; only placed opponent seeds score.</p>
     </section>
     <p id="asset-status" role="status">Loading Draco-derived x/z samples…</p>
     <p id="flow-status" role="status">kMotif: |3n − 2|, n = −2…5 → 8, 5, 2, 1, 4, 7, 10, 13 · 1:4:7 harmonics highlighted · directional field shading active.</p>
@@ -435,7 +440,7 @@
       const FLOW_COLORS = Object.freeze({ 1: '#f5d86e', 4: '#73e0f0', 7: '#e18bff' });
       const FLOW_PARTICLES_PER_LANE = 17;
       const FLOW_STEP = 1 / 43;
-      const FLOW_FRAME_INTERVAL = 1000 / 24;
+      const OVERVIEW_INTERVAL = 1000 / 20;
       const SDPH_CACHE_KEY = 'sdphCache';
       const SDPH_CACHE_VERSION = 3;
       const SDPH_CACHE_LIMIT = 256;
@@ -450,9 +455,9 @@
 
       const canvas = document.getElementById('arena');
       const arenaFrame = document.getElementById('arena-frame');
-      const ctx = canvas.getContext('2d');
+      const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true });
       const overviewCanvas = document.getElementById('overview');
-      const overviewCtx = overviewCanvas.getContext('2d');
+      const overviewCtx = overviewCanvas.getContext('2d', { alpha: false });
       const status = document.getElementById('turn-label');
       const detail = document.getElementById('turn-detail');
       const assetStatus = document.getElementById('asset-status');
@@ -506,20 +511,38 @@
         freeOrbs: [],
         flowParticles: [],
         fallback: false,
-        camera: { focus: false, zoom: 1, yaw: 0.65, pitch: -0.3, panX: 0, panY: 0 }
+        camera: {
+          focus: false,
+          zoom: 1,
+          targetZoom: 1,
+          yaw: 0.65,
+          targetYaw: 0.65,
+          pitch: -0.3,
+          targetPitch: -0.3,
+          panX: 0,
+          targetPanX: 0,
+          panY: 0,
+          targetPanY: 0,
+          velYaw: 0,
+          velPitch: 0,
+          velPanX: 0,
+          velPanY: 0
+        }
       };
       let sdphCache = { version: SDPH_CACHE_VERSION, theta: {}, graphTurnbasis: {} };
       let cacheStats = { hits: 0, misses: 0 };
       let cacheStorageAvailable = true;
       let cacheWarning = '';
-      let pointerDrag = null;
+
+      const activePointers = new Map();
+      let gestureState = null;
       let suppressNextClick = false;
       let shotTimer = null;
       let cpuTimer = null;
       let flowClock = 0;
       let flowAccumulator = 0;
-      let lastFlowTime = null;
-      let lastDrawTime = 0;
+      let lastFrameTime = null;
+      let lastOverviewTime = 0;
       let dracoModulePromise = null;
 
       function targetScoreForMode() {
@@ -844,7 +867,6 @@
         persistSdphCache();
       }
 
-      // Uniform 3D scale + true Y-elevation preservation
       function projectAssetPoints(rawPoints, maxPoints) {
         if (!Array.isArray(rawPoints) || rawPoints.length < 3) {
           throw new Error('The Draco/glTF asset did not contain enough spatial points.');
@@ -1194,7 +1216,6 @@
           assetStatus.textContent = 'Rendered 3D glTF mesh "' + file.name + '" · ' +
             projected.length + ' 3D vertices & ' + state.fieldEdges.length +
             ' triangle edges (' + codecLabel + ').';
-          draw(performance.now());
         } catch (error) {
           assetStatus.classList.add('error');
           assetStatus.textContent = 'glTF / Draco import failed (' + error.message + ').';
@@ -1500,15 +1521,14 @@
       }
 
       function updatePlacementEstimate(cell) {
+        state.preview = null;
         if (!cell) {
-          state.preview = null;
-          estimateStatus.textContent = 'Approach a cube selection orb to magnify and inspect DVI path cost, placed-seed contacts, and defense.';
+          estimateStatus.textContent = 'Approach a selection orb to magnify and inspect DVI path cost, placed-seed contacts, and defense.';
           return;
         }
         const estimate = estimatePlacement(state.turn, cell, state.turnNumber);
-        state.preview = estimate;
-        estimateStatus.textContent = 'Preview · DVI cost ' + estimate.dviCost.toFixed(1) +
-          ' (sum of ' + estimate.pathLength + ' 26-DVI step lengths) · path contacts ' +
+        estimateStatus.textContent = 'Orb · DVI cost ' + estimate.dviCost.toFixed(1) +
+          ' (' + estimate.pathLength + ' 26-DVI steps) · contacts ' +
           estimate.hitSeedIds.length + '/' + estimate.opponentSeedCount + ' planted opponent seeds (+' +
           (estimate.hitSeedIds.length * POINTS_PER_SEED_CONTACT) + ' pts) · defense: ' +
           estimate.defenseCount + '/' + estimate.opponentSeedCount + '.';
@@ -1659,7 +1679,7 @@
         else if (state.winner !== null) detail.textContent = 'Reset the match to play again.';
         else detail.textContent = state.busy
           ? 'Only placed opponent seed anchors score. FRACT knocks contacted targets visibly without moving their hitboxes.'
-          : 'Approach a selection orb in your fixed-size cube to magnify it and release a free orb.';
+          : 'Approach a selection orb in your cluster to magnify it and release a free orb.';
         opponentMode.disabled = (state.busy || state.awaitingEscalationChoice) && state.winner === null;
         document.querySelectorAll('.player-name').forEach((label, index) => {
           label.style.opacity = state.winner === null && state.turn !== index ? '.48' : '1';
@@ -1725,8 +1745,8 @@
         ctx.save();
         for (let ring = 1; ring <= 5; ring++) {
           ctx.beginPath();
-          for (let step = 0; step <= 96; step++) {
-            const angle = step / 96 * Math.PI * 2;
+          for (let step = 0; step <= 72; step++) {
+            const angle = step / 72 * Math.PI * 2;
             const screen = worldToScreen(fieldWorldPoint(
               Math.cos(angle) * ring / 5, Math.sin(angle) * ring / 5, now));
             if (step === 0) ctx.moveTo(screen.x, screen.y);
@@ -1743,16 +1763,14 @@
           ctx.stroke();
         }
 
-        const edges = state.fieldEdges.slice().sort((left, right) =>
-          (projected[right[0]].depth + projected[right[1]].depth) -
-          (projected[left[0]].depth + projected[left[1]].depth));
-
+        const edges = state.fieldEdges;
         ctx.lineWidth = state.customGltfActive ? 0.72 : 0.52;
         ctx.strokeStyle = state.customGltfActive
           ? 'rgba(116, 178, 255, ' + (.22 + pulse * .05) + ')'
           : 'rgba(64, 152, 174, ' + (.08 + pulse * .03) + ')';
         ctx.beginPath();
-        for (const edge of edges) {
+        for (let i = 0; i < edges.length; i++) {
+          const edge = edges[i];
           const a = projected[edge[0]];
           const b = projected[edge[1]];
           if ((a.diffuse + b.diffuse) * 0.5 <= 0.58) {
@@ -1767,7 +1785,8 @@
           ? 'rgba(138, 240, 226, ' + (.38 + pulse * .08) + ')'
           : 'rgba(128, 224, 226, ' + (.17 + pulse * .06) + ')';
         ctx.beginPath();
-        for (const edge of edges) {
+        for (let i = 0; i < edges.length; i++) {
+          const edge = edges[i];
           const a = projected[edge[0]];
           const b = projected[edge[1]];
           if ((a.diffuse + b.diffuse) * 0.5 > 0.58) {
@@ -1777,18 +1796,15 @@
         }
         ctx.stroke();
 
-        const pointOrder = projected.map((point, index) => ({ point, index }))
-          .sort((left, right) => right.point.depth - left.point.depth);
-        for (const item of pointOrder) {
-          const point = item.point;
-          const index = item.index;
+        for (let index = 0; index < projected.length; index++) {
+          const point = projected[index];
           const lit = point.diffuse;
-          const size = index % 17 === 0 ? 1.9 : 0.95;
+          const size = (index % 17 === 0 ? 1.9 : 0.95) * 18 / (18 + point.depth * .35);
           ctx.fillStyle = index % 17 === 0
             ? 'rgba(196, 146, 255, ' + (0.45 + lit * 0.5) + ')'
             : 'rgba(84, 212, 198, ' + (0.24 + lit * 0.48) + ')';
           ctx.beginPath();
-          ctx.arc(point.x, point.y, size * 18 / (18 + point.depth * .35), 0, Math.PI * 2);
+          ctx.arc(point.x, point.y, size, 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.restore();
@@ -1843,6 +1859,12 @@
           ctx.stroke();
 
           if (freeOrb) {
+            ctx.beginPath();
+            ctx.arc(point.x, point.y, 9.5, 0, Math.PI * 2);
+            ctx.fillStyle = color;
+            ctx.globalAlpha = .16;
+            ctx.fill();
+
             const orbGrad = ctx.createRadialGradient(point.x - 1.5, point.y - 1.5, 0.5, point.x, point.y, 5.2);
             orbGrad.addColorStop(0, '#ffffff');
             orbGrad.addColorStop(0.45, COLORS[particle.playerIndex]);
@@ -1851,10 +1873,8 @@
             ctx.arc(point.x, point.y, 5, 0, Math.PI * 2);
             ctx.fillStyle = orbGrad;
             ctx.globalAlpha = 1;
-            ctx.shadowColor = color;
-            ctx.shadowBlur = 10;
             ctx.fill();
-            ctx.shadowBlur = 0;
+
             ctx.beginPath();
             ctx.arc(point.x, point.y, 7.8, 0, Math.PI * 2);
             ctx.strokeStyle = color;
@@ -1928,26 +1948,6 @@
         ctx.restore();
       }
 
-      function drawPlacementPreview() {
-        const preview = state.preview;
-        if (!preview) return;
-        ctx.save();
-        ctx.setLineDash([5, 5]);
-        ctx.strokeStyle = 'rgba(167, 214, 255, .68)';
-        ctx.lineWidth = 1.25;
-        ctx.beginPath();
-        const start = worldToScreen(preview.path[0]);
-        ctx.moveTo(start.x, start.y);
-        for (let index = 1; index < preview.path.length; index++) {
-          const point = worldToScreen(preview.path[index]);
-          ctx.lineTo(point.x, point.y);
-        }
-        ctx.stroke();
-        ctx.restore();
-        drawDviVectorization(preview.path, preview.graphTurnbasis, '#d7e8ff', .52,
-          preview.graphTurnbasis.length);
-      }
-
       function drawCubeAssetization(playerIndex, now) {
         const points = state.cubeAssetPoints[playerIndex] || [];
         const edges = state.cubeAssetEdges[playerIndex] || [];
@@ -1980,8 +1980,6 @@
       }
 
       function drawEmbossedSelectionOrb(cx, cy, radius, color, active, proximity, isHover, isShotStart) {
-        ctx.save();
-
         if (proximity > 0.04) {
           const haloRadius = radius * (1.75 + proximity * 0.45);
           const halo = ctx.createRadialGradient(cx, cy, radius * 0.5, cx, cy, haloRadius);
@@ -2025,14 +2023,7 @@
         ctx.beginPath();
         ctx.arc(cx, cy, radius, 0, Math.PI * 2);
         ctx.fillStyle = sphereGrad;
-        ctx.shadowColor = 'rgba(2, 5, 14, .75)';
-        ctx.shadowBlur = 4 + proximity * 8;
-        ctx.shadowOffsetX = 1.5 + proximity * 2.2;
-        ctx.shadowOffsetY = 2 + proximity * 2.8;
         ctx.fill();
-        ctx.shadowBlur = 0;
-        ctx.shadowOffsetX = 0;
-        ctx.shadowOffsetY = 0;
 
         const bevelGrad = ctx.createLinearGradient(cx - radius, cy - radius, cx + radius, cy + radius);
         bevelGrad.addColorStop(0, 'rgba(255, 255, 255, ' + (active ? (0.45 + proximity * 0.5) : 0.2) + ')');
@@ -2061,8 +2052,6 @@
           ctx.lineWidth = 1.25;
           ctx.stroke();
         }
-
-        ctx.restore();
       }
 
       function drawCube(playerIndex, now) {
@@ -2071,55 +2060,6 @@
         const color = COLORS[playerIndex];
         const cellPositions = getCubeCells(playerIndex);
         ctx.save();
-        ctx.lineWidth = 1.15;
-        ctx.strokeStyle = active ? color : color + '66';
-        ctx.shadowColor = color;
-        ctx.shadowBlur = active ? 12 : 4;
-
-        const corners = [];
-        for (const z of [0, SHRamm_MAX]) {
-          for (const x of [-CUBE_HALF, CUBE_HALF]) {
-            for (const y of [-CUBE_HALF, CUBE_HALF]) {
-              corners.push({
-                key: (x < 0 ? 'l' : 'r') + (y < 0 ? 'b' : 'f') + z,
-                point: worldToScreen({ x: player.worldX + x, y, z })
-              });
-            }
-          }
-        }
-        const cornerMap = new Map(corners.map(corner => [corner.key, corner.point]));
-        const edgeKeys = [
-          ['l', 'b', 0, 'r', 'b', 0], ['r', 'b', 0, 'r', 'f', 0],
-          ['r', 'f', 0, 'l', 'f', 0], ['l', 'f', 0, 'l', 'b', 0],
-          ['l', 'b', SHRamm_MAX, 'r', 'b', SHRamm_MAX],
-          ['r', 'b', SHRamm_MAX, 'r', 'f', SHRamm_MAX],
-          ['r', 'f', SHRamm_MAX, 'l', 'f', SHRamm_MAX],
-          ['l', 'f', SHRamm_MAX, 'l', 'b', SHRamm_MAX],
-          ['l', 'b', 0, 'l', 'b', SHRamm_MAX],
-          ['r', 'b', 0, 'r', 'b', SHRamm_MAX],
-          ['r', 'f', 0, 'r', 'f', SHRamm_MAX],
-          ['l', 'f', 0, 'l', 'f', SHRamm_MAX]
-        ];
-        ctx.beginPath();
-        for (const edge of edgeKeys) {
-          const from = cornerMap.get(edge[0] + edge[1] + edge[2]);
-          const to = cornerMap.get(edge[3] + edge[4] + edge[5]);
-          ctx.moveTo(from.x, from.y);
-          ctx.lineTo(to.x, to.y);
-        }
-        ctx.stroke();
-        ctx.shadowBlur = 0;
-
-        for (let z = 0; z <= SHRamm_MAX; z++) {
-          const left = worldToScreen({ x: player.worldX - CUBE_HALF, y: 0, z });
-          const right = worldToScreen({ x: player.worldX + CUBE_HALF, y: 0, z });
-          ctx.beginPath();
-          ctx.moveTo(left.x, left.y);
-          ctx.lineTo(right.x, right.y);
-          ctx.strokeStyle = 'rgba(208, 228, 255, .2)';
-          ctx.lineWidth = z === 0 ? 1.5 : 0.75;
-          ctx.stroke();
-        }
 
         drawCubeAssetization(playerIndex, now);
 
@@ -2225,9 +2165,12 @@
           ctx.lineTo(point.x, point.y);
         }
         ctx.strokeStyle = shot.hit ? '#57e4c4' : '#bd7cff';
+        ctx.globalAlpha = .26;
+        ctx.lineWidth = 5;
+        ctx.stroke();
+
+        ctx.globalAlpha = 1;
         ctx.lineWidth = 1.85;
-        ctx.shadowColor = shot.hit ? '#57e4c4' : '#bd7cff';
-        ctx.shadowBlur = 12;
         ctx.stroke();
         ctx.restore();
         drawDviVectorization(shot.path, shot.graphTurnbasis, shot.hit ? '#79f2d5' : '#c9d7f0',
@@ -2238,32 +2181,29 @@
         if (!state.veil) return;
         const attractors = rarefactAttractors(now);
         ctx.save();
-        ctx.filter = 'blur(22px)';
-        ctx.globalAlpha = .78;
         for (const attractor of attractors) {
           const center = worldToScreen(attractor);
-          const radius = 145 * state.camera.zoom;
-          const fog = ctx.createRadialGradient(center.x, center.y, 8, center.x, center.y, radius);
-          fog.addColorStop(0, 'rgba(198, 211, 239, .62)');
-          fog.addColorStop(.55, 'rgba(130, 154, 195, .38)');
+          const radius = 155 * state.camera.zoom;
+          const fog = ctx.createRadialGradient(center.x, center.y, 6, center.x, center.y, radius);
+          fog.addColorStop(0, 'rgba(198, 211, 239, .42)');
+          fog.addColorStop(.45, 'rgba(130, 154, 195, .24)');
+          fog.addColorStop(.78, 'rgba(93, 116, 159, .08)');
           fog.addColorStop(1, 'rgba(93, 116, 159, 0)');
           ctx.fillStyle = fog;
           ctx.beginPath();
-          ctx.ellipse(center.x, center.y, radius, radius * .55, 0, 0, Math.PI * 2);
+          ctx.ellipse(center.x, center.y, radius, radius * .58, 0, 0, Math.PI * 2);
           ctx.fill();
-        }
-        ctx.restore();
 
-        ctx.save();
-        for (const attractor of attractors) {
-          const center = worldToScreen(attractor);
+          ctx.beginPath();
+          ctx.arc(center.x, center.y, 16, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(186, 214, 255, .22)';
+          ctx.fill();
+
           ctx.beginPath();
           ctx.arc(center.x, center.y, 6, 0, Math.PI * 2);
           ctx.fillStyle = 'rgba(229, 239, 255, .86)';
-          ctx.shadowColor = '#bad6ff';
-          ctx.shadowBlur = 16;
           ctx.fill();
-          ctx.shadowBlur = 0;
+
           ctx.beginPath();
           ctx.arc(center.x, center.y, 15, 0, Math.PI * 2);
           ctx.strokeStyle = 'rgba(201, 220, 255, .64)';
@@ -2278,28 +2218,51 @@
         ctx.restore();
       }
 
+      function updateCameraSmooth(dt) {
+        const cam = state.camera;
+        const isDragging = activePointers.size > 0;
+
+        if (!isDragging) {
+          if (Math.abs(cam.velYaw) > 1e-5 || Math.abs(cam.velPitch) > 1e-5) {
+            cam.targetYaw += cam.velYaw * dt;
+            cam.targetPitch = Math.max(-1.25, Math.min(1.25, cam.targetPitch + cam.velPitch * dt));
+            const friction = Math.exp(-9.5 * dt);
+            cam.velYaw *= friction;
+            cam.velPitch *= friction;
+          }
+          if (Math.abs(cam.velPanX) > 1e-3 || Math.abs(cam.velPanY) > 1e-3) {
+            cam.targetPanX = Math.max(-520, Math.min(520, cam.targetPanX + cam.velPanX * dt));
+            cam.targetPanY = Math.max(-340, Math.min(340, cam.targetPanY + cam.velPanY * dt));
+            const panFriction = Math.exp(-10.5 * dt);
+            cam.velPanX *= panFriction;
+            cam.velPanY *= panFriction;
+          }
+        }
+
+        const follow = 1 - Math.exp(-26 * dt);
+        cam.yaw += (cam.targetYaw - cam.yaw) * follow;
+        cam.pitch += (cam.targetPitch - cam.pitch) * follow;
+        cam.zoom += (cam.targetZoom - cam.zoom) * follow;
+        cam.panX += (cam.targetPanX - cam.panX) * follow;
+        cam.panY += (cam.targetPanY - cam.panY) * follow;
+      }
+
       function draw(now) {
         ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.clearRect(0, 0, WIDTH, HEIGHT);
         drawBackground();
         drawDracoMesh(now);
         drawAmbientFlow(now);
         drawFreeOrbPaths();
-        drawPlacementPreview();
         drawTrajectory(now);
         const cubeDepths = players.map(player =>
           worldToScreen({ x: player.worldX, y: 0, z: 1.5 }).depth);
         [0, 1].sort((a, b) => cubeDepths[b] - cubeDepths[a])
           .forEach(playerIndex => drawCube(playerIndex, now));
         drawRarefactVeil(now);
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        drawOverview();
       }
 
-      function advanceFlow(now) {
-        if (lastFlowTime === null) lastFlowTime = now - FLOW_STEP * 1000;
-        flowAccumulator += Math.min(.1, Math.max(0, now - lastFlowTime) / 1000);
-        lastFlowTime = now;
+      function advanceFlow(dt) {
+        flowAccumulator += Math.min(.08, dt);
         let steps = 0;
         while (flowAccumulator >= FLOW_STEP && steps < 3) {
           flowClock += FLOW_STEP * 1000;
@@ -2313,10 +2276,17 @@
       }
 
       function animate(now) {
-        if (now - lastDrawTime >= FLOW_FRAME_INTERVAL) {
-          advanceFlow(now);
-          draw(now);
-          lastDrawTime = now;
+        if (lastFrameTime === null) lastFrameTime = now - 16;
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
+        lastFrameTime = now;
+
+        updateCameraSmooth(dt);
+        advanceFlow(dt);
+        draw(now);
+
+        if (now - lastOverviewTime >= OVERVIEW_INTERVAL) {
+          drawOverview();
+          lastOverviewTime = now;
         }
         requestAnimationFrame(animate);
       }
@@ -2324,7 +2294,6 @@
       function drawOverview() {
         const view = overviewCtx;
         view.setTransform(1, 0, 0, 1, 0, 0);
-        view.clearRect(0, 0, OVERVIEW.width, OVERVIEW.height);
         view.fillStyle = '#080f21';
         view.fillRect(0, 0, OVERVIEW.width, OVERVIEW.height);
         const glow = view.createRadialGradient(OVERVIEW.cx, OVERVIEW.cy, 5, OVERVIEW.cx, OVERVIEW.cy, OVERVIEW.rx);
@@ -2388,9 +2357,9 @@
         }
       }
 
-      function closestCell(playerIndex, x, y) {
+      function closestCell(playerIndex, x, y, touchFriendly) {
         let closest = null;
-        let distance = 22;
+        let distance = touchFriendly ? 34 : 22;
         for (const cell of getCubeCells(playerIndex)) {
           const dx = cell.screen.x - x;
           const dy = cell.screen.y - y;
@@ -2438,8 +2407,7 @@
       function scheduleCpuTurn() {
         if (!isCpuTurn() || state.winner !== null || state.awaitingEscalationChoice || state.busy) return;
         state.busy = true;
-        updateTurnUi('CPU is choosing a seed location in its own cube…');
-        draw(performance.now());
+        updateTurnUi('CPU is choosing a seed location in its own cluster…');
         cpuTimer = window.setTimeout(() => {
           cpuTimer = null;
           if (!isCpuTurn() || state.winner !== null || state.awaitingEscalationChoice) {
@@ -2464,6 +2432,7 @@
         state.busy = false;
         state.awaitingEscalationChoice = false;
         state.hover = null;
+        state.preview = null;
         state.shot = null;
         state.seeds = [];
         state.freeOrbs = [];
@@ -2486,6 +2455,7 @@
         state.shot = shot;
         state.busy = true;
         state.hover = null;
+        state.preview = null;
         const hitSeedSet = new Set(shot.hitSeedIds);
         const fracturedSeedCount = state.seeds.filter(seed =>
           hitSeedSet.has(seed.id) && applyFract(seed, shot.path, placedAt)).length;
@@ -2536,9 +2506,8 @@
           if (state.winner === null && !state.awaitingEscalationChoice) state.turn = 1 - playerIndex;
           updateScoreboard();
           updateTurnUi(state.winner === null && !state.awaitingEscalationChoice && !isCpuTurn()
-            ? playerLabel(state.turn) + ' is up. Approach a selection orb in your cube to magnify and release.'
+            ? playerLabel(state.turn) + ' is up. Approach a selection orb in your cluster to magnify and release.'
             : null);
-          draw(performance.now());
           if (state.winner === null && !state.awaitingEscalationChoice && isCpuTurn()) scheduleCpuTurn();
         }, 950);
       }
@@ -2551,7 +2520,6 @@
         updateScoreboard();
         updateTurnUi('Collected ' + state.bankedMultiplier + '× winnings on Field #' +
           (state.escalationStage + 1) + '! Click Reset match to start a new run.');
-        draw(performance.now());
       });
 
       escalateButton.addEventListener('click', () => {
@@ -2561,7 +2529,6 @@
         resetFieldState(true);
         updateTurnUi('Fresh Field #' + (state.escalationStage + 1) + ' spawned at ' +
           state.currentMultiplier + '× winnings! First to 289 / FRACT takes the field.');
-        draw(performance.now());
       });
 
       gltfImportButton.addEventListener('click', () => {
@@ -2590,27 +2557,124 @@
         if (file) importGltfFile(file);
       });
 
+      function beginSinglePointerGesture(point, pointerType) {
+        state.camera.velYaw = 0;
+        state.camera.velPitch = 0;
+        state.camera.velPanX = 0;
+        state.camera.velPanY = 0;
+        gestureState = {
+          mode: 'orbit',
+          pointerType,
+          startX: point.x,
+          startY: point.y,
+          lastX: point.x,
+          lastY: point.y,
+          lastTime: performance.now(),
+          moved: false
+        };
+      }
+
+      function beginPinchGesture() {
+        const pts = Array.from(activePointers.values());
+        if (pts.length < 2) return;
+        state.camera.velYaw = 0;
+        state.camera.velPitch = 0;
+        state.camera.velPanX = 0;
+        state.camera.velPanY = 0;
+        const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
+        const midX = (pts[0].x + pts[1].x) * 0.5;
+        const midY = (pts[0].y + pts[1].y) * 0.5;
+        gestureState = {
+          mode: 'pinch',
+          startDist: dist,
+          startZoom: state.camera.targetZoom,
+          lastMidX: midX,
+          lastMidY: midY,
+          lastTime: performance.now(),
+          moved: true
+        };
+      }
+
+      canvas.addEventListener('pointerdown', event => {
+        const point = getCanvasPosition(event);
+        state.pointer = point;
+        activePointers.set(event.pointerId, point);
+        if (event.isTrusted && canvas.setPointerCapture) {
+          try { canvas.setPointerCapture(event.pointerId); } catch (_) {}
+        }
+        if (activePointers.size === 1) {
+          beginSinglePointerGesture(point, event.pointerType || 'mouse');
+        } else if (activePointers.size >= 2) {
+          beginPinchGesture();
+        }
+      });
+
       canvas.addEventListener('pointermove', event => {
         const point = getCanvasPosition(event);
         state.pointer = point;
-        if (pointerDrag) {
-          const dx = point.x - pointerDrag.lastX;
-          const dy = point.y - pointerDrag.lastY;
-          pointerDrag.lastX = point.x;
-          pointerDrag.lastY = point.y;
-          if (Math.hypot(point.x - pointerDrag.startX, point.y - pointerDrag.startY) > 5) {
-            pointerDrag.moved = true;
-            state.camera.focus = true;
-            state.camera.yaw += dx * .008;
-            state.camera.pitch = Math.max(-1.25, Math.min(1.25, state.camera.pitch + dy * .008));
+
+        if (activePointers.has(event.pointerId)) {
+          activePointers.set(event.pointerId, point);
+        }
+
+        if (gestureState && activePointers.size >= 2 && gestureState.mode === 'pinch') {
+          const pts = Array.from(activePointers.values());
+          const now = performance.now();
+          const dt = Math.max(0.004, (now - gestureState.lastTime) / 1000);
+          const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
+          const midX = (pts[0].x + pts[1].x) * 0.5;
+          const midY = (pts[0].y + pts[1].y) * 0.5;
+
+          const scaleRatio = dist / gestureState.startDist;
+          state.camera.targetZoom = Math.max(0.5, Math.min(2.45, gestureState.startZoom * scaleRatio));
+
+          const dMidX = midX - gestureState.lastMidX;
+          const dMidY = midY - gestureState.lastMidY;
+          state.camera.targetPanX = Math.max(-520, Math.min(520, state.camera.targetPanX + dMidX));
+          state.camera.targetPanY = Math.max(-340, Math.min(340, state.camera.targetPanY + dMidY));
+          state.camera.velPanX = (dMidX / dt) * 0.35;
+          state.camera.velPanY = (dMidY / dt) * 0.35;
+
+          gestureState.lastMidX = midX;
+          gestureState.lastMidY = midY;
+          gestureState.lastTime = now;
+          return;
+        }
+
+        if (gestureState && gestureState.mode === 'orbit') {
+          const now = performance.now();
+          const dt = Math.max(0.004, (now - gestureState.lastTime) / 1000);
+          const dx = point.x - gestureState.lastX;
+          const dy = point.y - gestureState.lastY;
+          gestureState.lastX = point.x;
+          gestureState.lastY = point.y;
+          gestureState.lastTime = now;
+
+          const threshold = gestureState.pointerType === 'touch' ? 9 : 5;
+          if (gestureState.moved || Math.hypot(point.x - gestureState.startX, point.y - gestureState.startY) > threshold) {
+            gestureState.moved = true;
+            state.hover = null;
+            if (event.shiftKey || event.buttons === 2 || event.buttons === 4) {
+              state.camera.targetPanX = Math.max(-520, Math.min(520, state.camera.targetPanX + dx));
+              state.camera.targetPanY = Math.max(-340, Math.min(340, state.camera.targetPanY + dy));
+              state.camera.velPanX = (dx / dt) * 0.35;
+              state.camera.velPanY = (dy / dt) * 0.35;
+            } else {
+              const dYaw = dx * 0.0068;
+              const dPitch = dy * 0.0068;
+              state.camera.targetYaw += dYaw;
+              state.camera.targetPitch = Math.max(-1.25, Math.min(1.25, state.camera.targetPitch + dPitch));
+              state.camera.velYaw = (dYaw / dt) * 0.32;
+              state.camera.velPitch = (dPitch / dt) * 0.32;
+            }
             canvas.style.cursor = 'grabbing';
-            draw(performance.now());
           }
           return;
         }
+
         const previousHover = state.hover;
         const canInteract = state.winner === null && !state.busy && !state.awaitingEscalationChoice && !isCpuTurn();
-        const cell = canInteract ? closestCell(state.turn, point.x, point.y) : null;
+        const cell = canInteract ? closestCell(state.turn, point.x, point.y, event.pointerType === 'touch') : null;
         state.hover = canInteract
           ? (cell ? { playerIndex: state.turn, ...cell } : null)
           : null;
@@ -2619,45 +2683,34 @@
           updatePlacementEstimate(state.hover);
         }
         canvas.style.cursor = state.hover ? 'pointer' : (state.camera.focus ? 'grab' : 'crosshair');
-        draw(performance.now());
       });
 
-      canvas.addEventListener('pointerleave', () => {
-        state.pointer = null;
-        if (pointerDrag) return;
-        state.hover = null;
-        updatePlacementEstimate(null);
-        draw(performance.now());
-      });
-
-      canvas.addEventListener('pointerdown', event => {
-        const point = getCanvasPosition(event);
-        state.pointer = point;
-        pointerDrag = {
-          startX: point.x,
-          startY: point.y,
-          lastX: point.x,
-          lastY: point.y,
-          moved: false
-        };
-        if (event.isTrusted) canvas.setPointerCapture(event.pointerId);
-      });
-
-      canvas.addEventListener('pointerup', () => {
-        if (!pointerDrag) return;
-        const drag = pointerDrag;
-        pointerDrag = null;
-        if (drag.moved) {
-          suppressNextClick = true;
-          window.setTimeout(() => { suppressNextClick = false; }, 0);
-          canvas.style.cursor = 'grab';
-          draw(performance.now());
+      function handlePointerRelease(event) {
+        activePointers.delete(event.pointerId);
+        if (activePointers.size === 1) {
+          const remaining = Array.from(activePointers.values())[0];
+          beginSinglePointerGesture(remaining, event.pointerType || 'touch');
+          gestureState.moved = true;
           return;
         }
-      });
+        if (!gestureState) return;
+        const drag = gestureState;
+        gestureState = null;
+        if (drag.moved) {
+          suppressNextClick = true;
+          window.setTimeout(() => { suppressNextClick = false; }, 30);
+          canvas.style.cursor = state.camera.focus ? 'grab' : 'crosshair';
+        }
+      }
 
-      canvas.addEventListener('pointercancel', () => {
-        pointerDrag = null;
+      canvas.addEventListener('pointerup', handlePointerRelease);
+      canvas.addEventListener('pointercancel', handlePointerRelease);
+
+      canvas.addEventListener('pointerleave', () => {
+        if (activePointers.size > 0) return;
+        state.pointer = null;
+        state.hover = null;
+        updatePlacementEstimate(null);
       });
 
       canvas.addEventListener('click', event => {
@@ -2668,7 +2721,8 @@
         if (state.busy || state.winner !== null || state.awaitingEscalationChoice) return;
         if (isCpuTurn()) return;
         const point = getCanvasPosition(event);
-        placeSeed(closestCell(state.turn, point.x, point.y));
+        const isTouchLike = (event.pointerType === 'touch') || ('ontouchstart' in window && window.innerWidth <= 900);
+        placeSeed(closestCell(state.turn, point.x, point.y, isTouchLike));
       });
 
       veilButton.addEventListener('click', () => {
@@ -2678,43 +2732,45 @@
         if (state.veil) {
           detail.textContent = 'Rarefact organisms attract free orbs; only placed opponent seeds remain scoring targets.';
         } else if (!state.busy && !state.awaitingEscalationChoice) {
-          detail.textContent = 'Choose a cell in your fixed-size cube to release a free orb; orbit and zoom change only the view.';
+          detail.textContent = 'Choose an orb in your cluster to release a free orb; orbit, pan, and zoom change only the view.';
         }
-        draw(performance.now());
       });
 
       document.getElementById('focus-button').addEventListener('click', () => {
         state.camera.focus = true;
-        state.camera.zoom = 1.45;
-        state.camera.panX = 0;
-        state.camera.panY = 0;
-        draw(performance.now());
+        state.camera.targetZoom = 1.45;
+        state.camera.targetPanX = 0;
+        state.camera.targetPanY = 0;
+        state.camera.velYaw = 0;
+        state.camera.velPitch = 0;
+        state.camera.velPanX = 0;
+        state.camera.velPanY = 0;
       });
 
       document.getElementById('field-button').addEventListener('click', () => {
         state.camera.focus = false;
-        state.camera.zoom = 1;
-        state.camera.yaw = 0.65;
-        state.camera.pitch = -0.3;
-        state.camera.panX = 0;
-        state.camera.panY = 0;
-        draw(performance.now());
+        state.camera.targetZoom = 1;
+        state.camera.targetYaw = 0.65;
+        state.camera.targetPitch = -0.3;
+        state.camera.targetPanX = 0;
+        state.camera.targetPanY = 0;
+        state.camera.velYaw = 0;
+        state.camera.velPitch = 0;
+        state.camera.velPanX = 0;
+        state.camera.velPanY = 0;
       });
 
       canvas.addEventListener('wheel', event => {
         event.preventDefault();
-        state.camera.focus = true;
-        state.camera.zoom = Math.max(.5, Math.min(2.45,
-          state.camera.zoom * (event.deltaY < 0 ? 1.1 : .91)));
-        draw(performance.now());
+        state.camera.targetZoom = Math.max(.5, Math.min(2.45,
+          state.camera.targetZoom * (event.deltaY < 0 ? 1.1 : .91)));
       }, { passive: false });
 
       document.getElementById('reset-button').addEventListener('click', () => {
         resetFieldState(false);
         updateTurnUi(state.mode === 'escalate'
           ? '289 / FRACT 3× Escalation started at 1×. Score a single 289 or FRACT to unlock Collect vs. 3× Fresh Field.'
-          : 'Player 1 begins. Approach a selection orb in the purple cube to magnify and release.');
-        draw(performance.now());
+          : 'Player 1 begins. Approach a selection orb in the purple cluster to magnify and release.');
       });
 
       opponentMode.addEventListener('change', () => {
@@ -2727,14 +2783,13 @@
         updateTurnUi(state.mode === 'escalate'
           ? '289 / FRACT 3× Escalation active. Hit 289 or FRACT to collect 1× or enter a fresh field for 3×.'
           : null);
-        draw(performance.now());
       });
 
       veilButton.setAttribute('aria-pressed', 'false');
       loadSdphCache();
       updateScoreboard();
       refreshCubeAssetization();
-      updateTurnUi('Player 1 begins. Approach a selection orb in the purple cube to magnify and release.');
+      updateTurnUi('Player 1 begins. Approach a selection orb in the purple cluster to magnify and release.');
 
       fetch('assets/pathfield_asset_nodes.json')
         .then(response => {
@@ -2748,7 +2803,6 @@
           const total = Number.isFinite(asset.sourceNodeCount) ? asset.sourceNodeCount : asset.points.length;
           assetStatus.textContent = 'Draco-derived elevated orbital field · ' + state.fieldPoints.length +
             ' x/z samples rendered from ' + total + ' mesh-node transforms · 26 DVI neighbors · drop any .glb/.gltf to override.';
-          draw(performance.now());
         })
         .catch(error => {
           state.fallback = true;
@@ -2759,7 +2813,6 @@
           assetStatus.textContent = 'Draco sample unavailable (' + error.message +
             ') · using procedural radial field; drop any .glb/.gltf onto the arena to port 3D mesh geometry.';
           console.warn('Using procedural radial field fallback:', error);
-          draw(performance.now());
         });
 
       window.DarkTetraGame = Object.freeze({
@@ -2797,6 +2850,7 @@
         players
       });
       draw(performance.now());
+      drawOverview();
       requestAnimationFrame(animate);
     })();
   </script>
