@@ -146,6 +146,7 @@
     button:hover { border-color: var(--teal); background: rgba(49, 77, 124, .78); }
     button:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
     button[aria-pressed="true"] { border-color: var(--amber); color: var(--amber); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
 
     .escalation-bar {
       display: none;
@@ -364,6 +365,7 @@
           </select>
         </label>
         <button id="gltf-import-button" type="button" title="Import any .glb or .gltf mesh (Draco or uncompressed)">Import glTF / Draco</button>
+        <button id="gltf-clear-button" type="button" hidden title="Remove imported 3D glTF model from field">Clear glTF</button>
         <input id="gltf-file-input" type="file" accept=".glb,.gltf,model/gltf-binary,model/gltf+json" hidden>
         <button id="veil-button" type="button" aria-pressed="false">Rarefact veil: off</button>
         <div class="camera-controls" aria-label="View controls">
@@ -413,7 +415,7 @@
 
     <section class="rules" aria-label="Prototype rules">
       <p><strong>Release a free orb</strong>Approach any selection orb in your cluster to magnify its embossed lens, then tap or click to sprout a persistent 26-DVI path.</p>
-      <p><strong>3D glTF / Draco origin</strong>Drop any <code>.glb</code> or <code>.gltf</code> onto the arena (or click Import) to render its true 3D elevation and triangle mesh on the field.</p>
+      <p><strong>3D glTF / Draco entity</strong>Drop any <code>.glb</code> or <code>.gltf</code> onto the arena (or click Import) to spawn its shaded 3D polygon mesh at the field origin.</p>
       <p><strong>289 / FRACT 3× Ladder</strong>In Escalation mode, hitting a single 289 or FRACT lets you collect current winnings or risk them on a fresh field for 3×.</p>
       <p><strong>Touch &amp; orbital field</strong>Drag with 1 finger to orbit yaw/pitch, pinch or use 2 fingers to zoom and pan. Rarefact organisms attract free orbs; only placed opponent seeds score.</p>
     </section>
@@ -430,7 +432,7 @@
       const HEIGHT = 820;
       const GRID = 3;
       const SHRamm_MAX = 2;
-      const STANDARD_WIN_SCORE = 5800;
+      const STANDARD_WIN_SCORE = 2601;
       const ESCALATION_TRIGGER_SCORE = 289;
       const POINTS_PER_SEED_CONTACT = 289;
       const ORB_PROXIMITY_RADIUS = 99;
@@ -466,6 +468,7 @@
       const veilButton = document.getElementById('veil-button');
       const opponentMode = document.getElementById('opponent-mode');
       const gltfImportButton = document.getElementById('gltf-import-button');
+      const gltfClearButton = document.getElementById('gltf-clear-button');
       const gltfFileInput = document.getElementById('gltf-file-input');
       const escalationBar = document.getElementById('escalation-bar');
       const escalationTitle = document.getElementById('escalation-title');
@@ -498,7 +501,7 @@
         escalationStage: 0,
         currentMultiplier: 1,
         bankedMultiplier: 0,
-        customGltfActive: false,
+        customGltfMesh: null,
         hover: null,
         pointer: null,
         preview: null,
@@ -587,19 +590,11 @@
         return { x: nx / len, y: ny / len, z: nz / len };
       }
 
-      function fieldWorldPoint(normalizedX, normalizedY, time, baseZ) {
-        const wave = fieldHeight(normalizedX, normalizedY, time);
-        if (state.customGltfActive && Number.isFinite(baseZ)) {
-          return {
-            x: normalizedX * 7.8,
-            y: normalizedY * 6.2,
-            z: 1.25 + baseZ * 2.8 + wave * 0.12
-          };
-        }
+      function fieldWorldPoint(normalizedX, normalizedY, time) {
         return {
           x: normalizedX * 12.7,
           y: normalizedY * 6.6,
-          z: -0.12 + wave
+          z: -0.12 + fieldHeight(normalizedX, normalizedY, time)
         };
       }
 
@@ -905,6 +900,102 @@
         }));
       }
 
+      function buildNormalizedGltfMesh(rawPoints, rawTriangles, rawEdges, fileName, codecLabel) {
+        const maxVertices = 1600;
+        const stride = Math.max(1, Math.floor(rawPoints.length / maxVertices));
+        const indexMap = new Int32Array(rawPoints.length).fill(-1);
+        const sampled = [];
+
+        for (let i = 0; i < rawPoints.length && sampled.length < maxVertices; i += stride) {
+          const p = rawPoints[i];
+          if (Array.isArray(p) && p.length >= 3 &&
+              Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2])) {
+            indexMap[i] = sampled.length;
+            sampled.push(p);
+          }
+        }
+        if (sampled.length < 3) {
+          throw new Error('The glTF/Draco asset contained fewer than 3 valid vertices.');
+        }
+
+        const resolveVertex = (origIdx) => {
+          if (origIdx < 0 || origIdx >= indexMap.length) return -1;
+          if (indexMap[origIdx] >= 0) return indexMap[origIdx];
+          const snapped = Math.min(rawPoints.length - 1, Math.round(origIdx / stride) * stride);
+          return indexMap[snapped];
+        };
+
+        let minX = Infinity, maxX = -Infinity;
+        let minY = Infinity, maxY = -Infinity;
+        let minZ = Infinity, maxZ = -Infinity;
+        for (const [x, y, z] of sampled) {
+          if (x < minX) minX = x; if (x > maxX) maxX = x;
+          if (y < minY) minY = y; if (y > maxY) maxY = y;
+          if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+        }
+
+        const midX = (minX + maxX) / 2;
+        const midY = (minY + maxY) / 2;
+        const midZ = (minZ + maxZ) / 2;
+        const maxSpan = Math.max(maxX - minX, maxY - minY, maxZ - minZ, 1e-6);
+        const scale = 3.6 / (maxSpan * 0.5);
+
+        const vertices = sampled.map(([x, y, z]) => ({
+          x: (x - midX) * scale,
+          y: (z - midZ) * scale,
+          z: 1.35 + (y - midY) * scale
+        }));
+
+        const triangles = [];
+        const edgeSeen = new Set();
+        const edges = [];
+        const addEdge = (a, b) => {
+          if (a === b || a < 0 || b < 0 || a >= vertices.length || b >= vertices.length) return;
+          const key = a < b ? a + ':' + b : b + ':' + a;
+          if (!edgeSeen.has(key)) {
+            edgeSeen.add(key);
+            edges.push([a, b]);
+          }
+        };
+
+        for (const [ra, rb, rc] of rawTriangles) {
+          const a = resolveVertex(ra);
+          const b = resolveVertex(rb);
+          const c = resolveVertex(rc);
+          if (a >= 0 && b >= 0 && c >= 0 && a !== b && b !== c && a !== c) {
+            triangles.push([a, b, c]);
+            addEdge(a, b);
+            addEdge(b, c);
+            addEdge(c, a);
+          }
+        }
+
+        if (edges.length === 0) {
+          for (const [ra, rb] of rawEdges) {
+            addEdge(resolveVertex(ra), resolveVertex(rb));
+          }
+        }
+
+        if (edges.length === 0) {
+          for (let i = 0; i < vertices.length; i++) {
+            for (let j = i + 1; j < vertices.length && edges.length < 2200; j++) {
+              const dx = vertices[i].x - vertices[j].x;
+              const dy = vertices[i].y - vertices[j].y;
+              const dz = vertices[i].z - vertices[j].z;
+              if (dx * dx + dy * dy + dz * dz < 0.42) addEdge(i, j);
+            }
+          }
+        }
+
+        return {
+          fileName,
+          codecLabel,
+          vertices,
+          triangles,
+          edges
+        };
+      }
+
       function ensureDracoDecoder() {
         if (dracoModulePromise) return dracoModulePromise;
         dracoModulePromise = new Promise((resolve, reject) => {
@@ -1041,6 +1132,7 @@
 
         const worldMatrices = computeWorldMatrices(gltf);
         const extractedPoints = [];
+        const rawTriangles = [];
         const rawEdges = [];
         let dracoPrimitiveCount = 0;
         let rawPrimitiveCount = 0;
@@ -1103,7 +1195,7 @@
                 if (geomType === dracoDecoder.TRIANGULAR_MESH) {
                   const numFaces = dracoGeom.num_faces();
                   const faceData = new dracoDecoder.DracoInt32Array();
-                  const faceStride = Math.max(1, Math.floor(numFaces / 2400));
+                  const faceStride = Math.max(1, Math.floor(numFaces / 1800));
                   for (let f = 0; f < numFaces; f += faceStride) {
                     decoder.GetFaceFromMesh(dracoGeom, f, faceData);
                     localTriangles.push([faceData.GetValue(0), faceData.GetValue(1), faceData.GetValue(2)]);
@@ -1144,9 +1236,15 @@
                   return idxDv.getUint32(idxOffset + i * 4, true);
                 };
                 const triCount = Math.floor(idxAcc.count / 3);
-                const triStride = Math.max(1, Math.floor(triCount / 2400));
+                const triStride = Math.max(1, Math.floor(triCount / 1800));
                 for (let t = 0; t < triCount; t += triStride) {
                   localTriangles.push([readIndex(t * 3), readIndex(t * 3 + 1), readIndex(t * 3 + 2)]);
+                }
+              } else {
+                const triCount = Math.floor(localPositions.length / 3);
+                const triStride = Math.max(1, Math.floor(triCount / 1800));
+                for (let t = 0; t < triCount; t += triStride) {
+                  localTriangles.push([t * 3, t * 3 + 1, t * 3 + 2]);
                 }
               }
             }
@@ -1157,6 +1255,7 @@
                 extractedPoints.push(mat ? transformVec3(mat, pos[0], pos[1], pos[2]) : pos);
               }
               for (const [a, b, c] of localTriangles) {
+                rawTriangles.push([baseVertex + a, baseVertex + b, baseVertex + c]);
                 rawEdges.push([baseVertex + a, baseVertex + b], [baseVertex + b, baseVertex + c], [baseVertex + c, baseVertex + a]);
               }
             }
@@ -1171,6 +1270,7 @@
 
         return {
           points: extractedPoints,
+          rawTriangles,
           rawEdges,
           dracoPrimitiveCount,
           rawPrimitiveCount,
@@ -1185,37 +1285,25 @@
         try {
           const buffer = await file.arrayBuffer();
           const parsed = await extractPointsFromGltfArrayBuffer(buffer, file.name);
-          const projected = projectAssetPoints(parsed.points, 2200);
-          state.fieldPoints = projected;
-          state.customGltfActive = true;
-
-          const mappedEdges = [];
-          const edgeSeen = new Set();
-          const stride = Math.max(1, Math.floor(parsed.points.length / 2200));
-          const snap = idx => Math.floor(idx / stride);
-          for (const [ra, rb] of parsed.rawEdges) {
-            const a = snap(ra);
-            const b = snap(rb);
-            if (a !== b && a < projected.length && b < projected.length) {
-              const key = a < b ? a + ':' + b : b + ':' + a;
-              if (!edgeSeen.has(key)) {
-                edgeSeen.add(key);
-                mappedEdges.push([a, b]);
-              }
-            }
-          }
-          state.fieldEdges = mappedEdges.length > 0 ? mappedEdges : makeMeshEdges(projected);
-          state.fallback = false;
-          refreshCubeAssetization();
-
           const codecLabel = parsed.dracoPrimitiveCount > 0
             ? 'KHR_draco_mesh_compression (' + parsed.dracoPrimitiveCount + ' primitives)'
             : (parsed.rawPrimitiveCount > 0
               ? 'uncompressed glTF mesh (' + parsed.rawPrimitiveCount + ' primitives)'
               : 'node hierarchy (' + parsed.nodeCount + ' nodes)');
-          assetStatus.textContent = 'Rendered 3D glTF mesh "' + file.name + '" · ' +
-            projected.length + ' 3D vertices & ' + state.fieldEdges.length +
-            ' triangle edges (' + codecLabel + ').';
+
+          state.customGltfMesh = buildNormalizedGltfMesh(
+            parsed.points,
+            parsed.rawTriangles,
+            parsed.rawEdges,
+            file.name,
+            codecLabel
+          );
+          gltfClearButton.hidden = false;
+
+          assetStatus.textContent = 'Spawned 3D glTF entity "' + file.name + '" · ' +
+            state.customGltfMesh.vertices.length + ' vertices, ' +
+            state.customGltfMesh.triangles.length + ' triangles, ' +
+            state.customGltfMesh.edges.length + ' edges (' + codecLabel + ').';
         } catch (error) {
           assetStatus.classList.add('error');
           assetStatus.textContent = 'glTF / Draco import failed (' + error.message + ').';
@@ -1735,7 +1823,7 @@
         const points = state.fieldPoints;
         if (!points.length) return;
         const projected = points.map(point => {
-          const screen = worldToScreen(fieldWorldPoint(point.x, point.y, now, point.z));
+          const screen = worldToScreen(fieldWorldPoint(point.x, point.y, now));
           const norm = fieldNormal(point.x, point.y, now);
           const diffuse = Math.max(0.15, Math.min(1,
             norm.x * LIGHT_DIR.x + norm.y * LIGHT_DIR.y + norm.z * LIGHT_DIR.z));
@@ -1764,10 +1852,8 @@
         }
 
         const edges = state.fieldEdges;
-        ctx.lineWidth = state.customGltfActive ? 0.72 : 0.52;
-        ctx.strokeStyle = state.customGltfActive
-          ? 'rgba(116, 178, 255, ' + (.22 + pulse * .05) + ')'
-          : 'rgba(64, 152, 174, ' + (.08 + pulse * .03) + ')';
+        ctx.lineWidth = 0.52;
+        ctx.strokeStyle = 'rgba(64, 152, 174, ' + (.08 + pulse * .03) + ')';
         ctx.beginPath();
         for (let i = 0; i < edges.length; i++) {
           const edge = edges[i];
@@ -1780,10 +1866,8 @@
         }
         ctx.stroke();
 
-        ctx.lineWidth = state.customGltfActive ? 0.88 : 0.65;
-        ctx.strokeStyle = state.customGltfActive
-          ? 'rgba(138, 240, 226, ' + (.38 + pulse * .08) + ')'
-          : 'rgba(128, 224, 226, ' + (.17 + pulse * .06) + ')';
+        ctx.lineWidth = 0.65;
+        ctx.strokeStyle = 'rgba(128, 224, 226, ' + (.17 + pulse * .06) + ')';
         ctx.beginPath();
         for (let i = 0; i < edges.length; i++) {
           const edge = edges[i];
@@ -1807,6 +1891,93 @@
           ctx.arc(point.x, point.y, size, 0, Math.PI * 2);
           ctx.fill();
         }
+        ctx.restore();
+      }
+
+      function drawCustomGltfModel(now) {
+        const model = state.customGltfMesh;
+        if (!model || !model.vertices.length) return;
+
+        const bob = Math.sin(now * 0.0014) * 0.08;
+        const projected = model.vertices.map(v => worldToScreen({
+          x: v.x,
+          y: v.y,
+          z: v.z + bob
+        }));
+
+        ctx.save();
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+
+        if (model.triangles.length > 0) {
+          const sortedTris = model.triangles.map(tri => {
+            const va = model.vertices[tri[0]];
+            const vb = model.vertices[tri[1]];
+            const vc = model.vertices[tri[2]];
+            const pa = projected[tri[0]];
+            const pb = projected[tri[1]];
+            const pc = projected[tri[2]];
+
+            const ux = vb.x - va.x, uy = vb.y - va.y, uz = vb.z - va.z;
+            const vx = vc.x - va.x, vy = vc.y - va.y, vz = vc.z - va.z;
+            const nx = uy * vz - uz * vy;
+            const ny = uz * vx - ux * vz;
+            const nz = ux * vy - uy * vx;
+            const len = Math.hypot(nx, ny, nz) || 1;
+            const diffuse = Math.max(0.12, Math.abs(
+              (nx / len) * LIGHT_DIR.x +
+              (ny / len) * LIGHT_DIR.y +
+              (nz / len) * LIGHT_DIR.z
+            ));
+            return {
+              pa, pb, pc,
+              depth: (pa.depth + pb.depth + pc.depth) / 3,
+              diffuse
+            };
+          }).sort((a, b) => b.depth - a.depth);
+
+          for (const tri of sortedTris) {
+            ctx.beginPath();
+            ctx.moveTo(tri.pa.x, tri.pa.y);
+            ctx.lineTo(tri.pb.x, tri.pb.y);
+            ctx.lineTo(tri.pc.x, tri.pc.y);
+            ctx.closePath();
+
+            const r = Math.round(52 + tri.diffuse * 90);
+            const g = Math.round(118 + tri.diffuse * 116);
+            const b = Math.round(168 + tri.diffuse * 78);
+            ctx.fillStyle = 'rgba(' + r + ',' + g + ',' + b + ', 0.28)';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(130, 238, 222, ' + (0.24 + tri.diffuse * 0.42) + ')';
+            ctx.lineWidth = 0.72;
+            ctx.stroke();
+          }
+        } else if (model.edges.length > 0) {
+          ctx.beginPath();
+          for (const [ia, ib] of model.edges) {
+            ctx.moveTo(projected[ia].x, projected[ia].y);
+            ctx.lineTo(projected[ib].x, projected[ib].y);
+          }
+          ctx.strokeStyle = 'rgba(130, 238, 222, 0.55)';
+          ctx.lineWidth = 0.9;
+          ctx.stroke();
+        }
+
+        const step = Math.max(1, Math.floor(projected.length / 450));
+        for (let i = 0; i < projected.length; i += step) {
+          const p = projected[i];
+          const size = Math.max(1.1, 2.2 * 18 / (18 + p.depth * 0.35));
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, size, 0, Math.PI * 2);
+          ctx.fillStyle = i % 5 === 0 ? 'rgba(210, 165, 255, 0.85)' : 'rgba(110, 245, 225, 0.65)';
+          ctx.fill();
+        }
+
+        const anchor = worldToScreen({ x: 0, y: 0, z: -0.25 });
+        ctx.fillStyle = 'rgba(138, 240, 226, 0.88)';
+        ctx.font = '700 10px ui-monospace, SFMono-Regular, Consolas, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('3D ASSET: ' + model.fileName.toUpperCase(), anchor.x, anchor.y + 18);
         ctx.restore();
       }
 
@@ -2251,6 +2422,7 @@
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         drawBackground();
         drawDracoMesh(now);
+        drawCustomGltfModel(now);
         drawAmbientFlow(now);
         drawFreeOrbPaths();
         drawTrajectory(now);
@@ -2317,6 +2489,14 @@
           const y = OVERVIEW.cy + point.y * OVERVIEW.ry * .72;
           view.fillStyle = 'rgba(83, 184, 239, .34)';
           view.fillRect(x, y, 1.5, 1.5);
+        }
+
+        if (state.customGltfMesh) {
+          view.strokeStyle = 'rgba(138, 240, 226, .65)';
+          view.lineWidth = 1.2;
+          view.beginPath();
+          view.arc(OVERVIEW.cx, OVERVIEW.cy, 18, 0, Math.PI * 2);
+          view.stroke();
         }
 
         if (state.shot) {
@@ -2534,6 +2714,13 @@
       gltfImportButton.addEventListener('click', () => {
         gltfFileInput.value = '';
         gltfFileInput.click();
+      });
+
+      gltfClearButton.addEventListener('click', () => {
+        state.customGltfMesh = null;
+        gltfClearButton.hidden = true;
+        assetStatus.classList.remove('error');
+        assetStatus.textContent = 'Cleared custom 3D glTF model · standard Draco radial field active.';
       });
 
       gltfFileInput.addEventListener('change', event => {
@@ -2802,7 +2989,7 @@
           refreshCubeAssetization();
           const total = Number.isFinite(asset.sourceNodeCount) ? asset.sourceNodeCount : asset.points.length;
           assetStatus.textContent = 'Draco-derived elevated orbital field · ' + state.fieldPoints.length +
-            ' x/z samples rendered from ' + total + ' mesh-node transforms · 26 DVI neighbors · drop any .glb/.gltf to override.';
+            ' x/z samples rendered from ' + total + ' mesh-node transforms · 26 DVI neighbors · drop any .glb/.gltf to spawn 3D model.';
         })
         .catch(error => {
           state.fallback = true;
@@ -2811,7 +2998,7 @@
           refreshCubeAssetization();
           assetStatus.classList.add('error');
           assetStatus.textContent = 'Draco sample unavailable (' + error.message +
-            ') · using procedural radial field; drop any .glb/.gltf onto the arena to port 3D mesh geometry.';
+            ') · using procedural radial field; drop any .glb/.gltf onto the arena to spawn a 3D mesh.';
           console.warn('Using procedural radial field fallback:', error);
         });
 
