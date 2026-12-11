@@ -426,14 +426,14 @@
     'use strict';
 
     (() => {
-      const WIDTH = 1440;
-      const HEIGHT = 820;
-      const GRID = 5;
+      const WIDTH = 2880;
+      const HEIGHT = 1640;
+      const GRID = 3;
       const SHRamm_MAX = 2;
       const STANDARD_WIN_SCORE = 5800;
       const ESCALATION_TRIGGER_SCORE = 289;
       const POINTS_PER_SEED_CONTACT = 289;
-      const ORB_PROXIMITY_RADIUS = 84;
+      const ORB_PROXIMITY_RADIUS = 166;
       const KMOTIF_N_VALUES = Object.freeze([-2, -1, 0, 1, 2, 3, 4, 5]);
       const KMOTIF_VALUES = Object.freeze(KMOTIF_N_VALUES.map(n => Math.abs(3 * n - 2)));
       const KMOTIF_HARMONICS = new Set([1, 4, 7]);
@@ -446,7 +446,7 @@
       const SDPH_CACHE_LIMIT = 256;
       const CUBE_HALF = 1.38;
       const ORB_RADIUS = 0.26;
-      const PROJECTILE_RADIUS = 0.08;
+      const PROJECTILE_RADIUS = 0.115;
       const FIELD = { cx: WIDTH / 2, cy: HEIGHT / 2, rx: 620, ry: 330 };
       const OVERVIEW = { width: 720, height: 240, cx: 360, cy: 120, rx: 320, ry: 96 };
       const COLORS = ['#bd7cff', '#51dfc7'];
