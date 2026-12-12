@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#070b18">
-  <title>darkTetra05c — Draco Field · Emergent-Phasal Shramm Constellations</title>
+  <title>darkTetra05c — Draco Field · Emergent-Phasal Schramm Constellations</title>
   <style>
     :root {
       color-scheme: dark;
@@ -371,20 +371,20 @@
   <main>
     <header>
       <div>
-        <p class="eyebrow">Emergent-Phasal Shramm Constellations · 3D Orbiting Pathfield</p>
+        <p class="eyebrow">Emergent-Phasal Schramm Constellations · 3D Orbiting Pathfield</p>
         <h1>darkTetra05c <span style="color:#51dfc7">/</span> Draco Field</h1>
-        <p class="subtitle">Two emergent-phasal Shramm constellations (S₀ count lattice ↔ Pᵢ(t, Δφ) projected orbs-in-play) over an orbitable 3D radial pathfield.</p>
+        <p class="subtitle">Two emergent-phasal Schramm constellations (S₀ count lattice ↔ Pᵢ(t, Δφ) projected orbs-in-play) over an orbitable 3D radial pathfield.</p>
       </div>
       <div class="header-actions">
         <a class="site-home" href="../">Back to Theoretics</a>
-        <div class="benchmark" id="stake-badge" title="Current multiplier & EpDT benchmark">EpDT reference area: 116 · 2×27 Shramm Orbs</div>
+        <div class="benchmark" id="stake-badge" title="Current multiplier & EpDT benchmark">EpDT reference area: 116 · 2×27 Schramm Orbs</div>
       </div>
     </header>
 
     <section class="toolbar" aria-label="Game controls">
       <div class="turn-copy" aria-live="polite">
         <p id="turn-label">Your turn</p>
-        <p id="turn-detail">Approach a projected Shramm constellation orb in your cluster to magnify its S₀↔Pᵢ tether and sprout a 26-DVI path.</p>
+        <p id="turn-detail">Approach a projected Schramm constellation orb in your cluster to magnify its S₀↔Pᵢ tether and sprout a 26-DVI path.</p>
         <p id="estimate-status" role="status">Hover or touch any of the 27 objects-in-constellation to inspect phasal drift |Δr|, DVI path cost, and seed contacts.</p>
       </div>
       <div class="buttons">
@@ -407,7 +407,7 @@
       </div>
     </section>
 
-    <section class="phasal-bar" aria-label="Emergent-phasal Shramm constellation controls">
+    <section class="phasal-bar" aria-label="Emergent-phasal Schramm constellation controls">
       <div class="phasal-controls">
         <label class="slider-group" for="drift-slider">
           <span>Phasal Drift Δφ</span>
@@ -418,7 +418,7 @@
           <span>Harmonic Law</span>
           <select id="drift-law">
             <option value="kmotif" selected>kMotif |3n−2| Dispersion</option>
-            <option value="chiral">Counter-Chiral Shramm Twist</option>
+            <option value="chiral">Counter-Chiral Schramm Twist</option>
             <option value="golden">Golden-Angle Spiral Slip</option>
             <option value="locked">Static Target Lock (Δφ = 0)</option>
           </select>
@@ -433,7 +433,7 @@
     <section class="escalation-bar" id="escalation-bar" aria-live="polite">
       <div class="escalation-copy">
         <strong id="escalation-title">289 / FRACT TRIGGERED · 1× WINNINGS LOCKED</strong>
-        <span id="escalation-detail">Bank your current winnings now, or enter a fresh Shramm field for 3× winnings.</span>
+        <span id="escalation-detail">Bank your current winnings now, or enter a fresh Schramm field for 3× winnings.</span>
       </div>
       <div class="escalation-actions">
         <button class="btn-collect" id="collect-button" type="button">Collect Winnings (1×)</button>
@@ -460,20 +460,20 @@
     </section>
 
     <div class="arena-frame" id="arena-frame">
-      <canvas id="arena" width="1440" height="820" aria-label="Orbitable 3D field with two emergent-phasal Shramm constellations."></canvas>
+      <canvas id="arena" width="1440" height="820" aria-label="Orbitable 3D field with two emergent-phasal Schramm constellations."></canvas>
     </div>
     <figure class="overview-frame">
-      <figcaption>Overview · emergent-phasal Shramm constellations · full radial field</figcaption>
-      <canvas id="overview" width="720" height="240" aria-label="Overview showing both Shramm constellations and the radial field."></canvas>
+      <figcaption>Overview · emergent-phasal Schramm constellations · full radial field</figcaption>
+      <canvas id="overview" width="720" height="240" aria-label="Overview showing both Schramm constellations and the radial field."></canvas>
     </figure>
 
     <section class="rules" aria-label="Prototype rules">
-      <p><strong>Constellation Orbs-in-Play</strong>Each player controls a 27-node emergent-phasal Shramm constellation. Hover or tap any projected orb Pᵢ(t, Δφ) to magnify its embossed lens and release a 26-DVI trajectory.</p>
+      <p><strong>Constellation Orbs-in-Play</strong>Each player controls a 27-node emergent-phasal Schramm constellation. Hover or tap any projected orb Pᵢ(t, Δφ) to magnify its embossed lens and release a 26-DVI trajectory.</p>
       <p><strong>S₀ ↔ Pᵢ Phasal Drift</strong>Crosshair reticles mark invariant static-target count anchors (S₀); glowing tethers connect them to drifting projected orbs Pᵢ(t, Δφ) modulated by |3n−2| harmonics.</p>
       <p><strong>3D glTF / Draco Entity</strong>Drop any <code>.glb</code> or <code>.gltf</code> onto the arena (or click Import) to spawn its shaded 3D polygon mesh at the field origin.</p>
       <p><strong>Touch &amp; Orbital Field</strong>Drag with 1 finger to orbit yaw/pitch, pinch or use 2 fingers to zoom and pan. Rarefact organisms attract free orbs; only placed opponent seeds score.</p>
     </section>
-    <p id="asset-status" role="status">Initializing radial pathfield &amp; emergent-phasal Shramm constellations…</p>
+    <p id="asset-status" role="status">Initializing radial pathfield &amp; emergent-phasal Schramm constellations…</p>
     <p id="flow-status" role="status">kMotif: |3n − 2|, n = −2…5 → 8, 5, 2, 1, 4, 7, 10, 13 · 1:4:7 harmonics highlighted · directional field shading active.</p>
     <p id="cache-status" role="status">sdphCache · loading local θ and graph-turnbasis records…</p>
   </main>
@@ -1760,7 +1760,7 @@
         }
         const estimate = estimatePlacement(state.turn, cell, state.turnNumber);
         const driftMag = Number.isFinite(cell.driftMagnitude) ? cell.driftMagnitude.toFixed(2) : '0.00';
-        estimateStatus.textContent = 'Shramm Orb #' + (cell.index + 1) + ' (kMotif ' + cell.motif + ') · |Δr| ' + driftMag +
+        estimateStatus.textContent = 'Schramm Orb #' + (cell.index + 1) + ' (kMotif ' + cell.motif + ') · |Δr| ' + driftMag +
           ' · DVI cost ' + estimate.dviCost.toFixed(1) +
           ' · contacts ' + estimate.hitSeedIds.length + '/' + estimate.opponentSeedCount +
           ' (+' + (estimate.hitSeedIds.length * POINTS_PER_SEED_CONTACT) + ' pts) · defense: ' +
@@ -1848,7 +1848,7 @@
             ' · Active Stake: ' + state.currentMultiplier + '×' +
             (state.bankedMultiplier > 0 ? ' · Banked: ' + state.bankedMultiplier + '×' : '');
         } else {
-          stakeBadge.textContent = 'EpDT reference area: 116 · 2×27 Shramm Orbs';
+          stakeBadge.textContent = 'EpDT reference area: 116 · 2×27 Schramm Orbs';
         }
       }
 
@@ -1858,7 +1858,7 @@
           const nextMult = state.currentMultiplier * 3;
           escalationTitle.textContent = '289 / FRACT HIT · ' + state.currentMultiplier + '× WINNINGS UNLOCKED';
           escalationDetail.textContent = 'Collect ' + state.currentMultiplier +
-            '× winnings right now, or enter a fresh Shramm field with ' + nextMult + '× winnings on the line (busts to 0× if CPU hits 289 first).';
+            '× winnings right now, or enter a fresh Schramm field with ' + nextMult + '× winnings on the line (busts to 0× if CPU hits 289 first).';
           collectButton.textContent = 'Collect Winnings (' + state.currentMultiplier + '×)';
           escalateButton.textContent = 'Enter Fresh Field (' + nextMult + '×)';
           escalationBar.classList.add('visible');
@@ -1899,7 +1899,7 @@
             status.textContent = playerLabel(state.winner) + ' reaches 2601 and wins the match!';
           }
         } else if (isCpuTurn()) {
-          status.textContent = state.busy ? 'CPU is releasing a Shramm constellation orb…' : 'CPU turn';
+          status.textContent = state.busy ? 'CPU is releasing a Schramm constellation orb…' : 'CPU turn';
         } else if (state.mode === 'cpu' || state.mode === 'escalate') {
           status.textContent = state.busy ? 'Your constellation orb path is tracing…' : 'Your turn';
         } else {
@@ -1910,7 +1910,7 @@
         else if (state.winner !== null) detail.textContent = 'Reset the match to play again.';
         else detail.textContent = state.busy
           ? 'Only placed opponent seed anchors score. FRACT knocks contacted targets visibly without moving their hitboxes.'
-          : 'Approach any projected Shramm constellation orb Pᵢ(t, Δφ) in your cluster to magnify its S₀↔Pᵢ tether and release.';
+          : 'Approach any projected Schramm constellation orb Pᵢ(t, Δφ) in your cluster to magnify its S₀↔Pᵢ tether and release.';
         opponentMode.disabled = (state.busy || state.awaitingEscalationChoice) && state.winner === null;
         document.querySelectorAll('.player-name').forEach((label, index) => {
           label.style.opacity = state.winner === null && state.turn !== index ? '.48' : '1';
@@ -2402,7 +2402,7 @@
         ctx.fillStyle = color;
         ctx.font = '800 13px ui-monospace, SFMono-Regular, Consolas, monospace';
         ctx.textAlign = 'center';
-        ctx.fillText(playerLabel(playerIndex) + ' · SHRAMM CONSTELLATION', labelX, labelY);
+        ctx.fillText(playerLabel(playerIndex) + ' · Schramm CONSTELLATION', labelX, labelY);
         ctx.fillStyle = 'rgba(220, 232, 255, .74)';
         ctx.font = '11px ui-monospace, SFMono-Regular, Consolas, monospace';
         ctx.fillText('27 S₀↔Pᵢ ORBS · Δφ ' + (state.driftLaw === 'locked' ? '0.00' : state.phasalDrift.toFixed(2)), labelX, labelY + 17);
@@ -2653,7 +2653,7 @@
       function scheduleCpuTurn() {
         if (!isCpuTurn() || state.winner !== null || state.awaitingEscalationChoice || state.busy) return;
         state.busy = true;
-        updateTurnUi('CPU is selecting an orb in its Shramm constellation…');
+        updateTurnUi('CPU is selecting an orb in its Schramm constellation…');
         cpuTimer = window.setTimeout(() => {
           cpuTimer = null;
           if (!isCpuTurn() || state.winner !== null || state.awaitingEscalationChoice) {
@@ -2733,7 +2733,7 @@
         state.turnNumber++;
         updateScoreboard();
         const winTarget = targetScoreForMode();
-        const coordText = 'Shramm Orb #' + ((cell.index ?? 0) + 1) + ' (k=' + motif + ')';
+        const coordText = 'Schramm Orb #' + ((cell.index ?? 0) + 1) + ' (k=' + motif + ')';
         const distinctContacts = new Set(shot.hitSeedIds).size;
         const scoreText = shot.score === 0
           ? 'Path contacted no planted opponent seeds; no points.'
@@ -2802,7 +2802,7 @@
         state.customGltfMesh = null;
         gltfClearButton.hidden = true;
         assetStatus.classList.remove('error');
-        assetStatus.textContent = 'Cleared custom 3D glTF model · emergent-phasal Shramm constellations active.';
+        assetStatus.textContent = 'Cleared custom 3D glTF model · emergent-phasal Schramm constellations active.';
       });
 
       gltfFileInput.addEventListener('change', event => {
@@ -3000,7 +3000,7 @@
         if (state.veil) {
           detail.textContent = 'Rarefact organisms attract free orbs; only placed opponent seeds remain scoring targets.';
         } else if (!state.busy && !state.awaitingEscalationChoice) {
-          detail.textContent = 'Choose a projected Shramm constellation orb Pᵢ(t, Δφ) to release a free orb.';
+          detail.textContent = 'Choose a projected Schramm constellation orb Pᵢ(t, Δφ) to release a free orb.';
         }
       });
 
@@ -3062,7 +3062,7 @@
       veilButton.setAttribute('aria-pressed', 'false');
       loadSdphCache();
       updateScoreboard();
-      updateTurnUi('Player 1 begins. Approach any projected Shramm constellation orb Pᵢ(t, Δφ) in the purple cluster to release.');
+      updateTurnUi('Player 1 begins. Approach any projected Schramm constellation orb Pᵢ(t, Δφ) in the purple cluster to release.');
 
       fetch('assets/pathfield_asset_nodes.json')
         .then(response => {
@@ -3074,11 +3074,11 @@
           state.fieldEdges = makeMeshEdges(state.fieldPoints);
           const total = Number.isFinite(asset.sourceNodeCount) ? asset.sourceNodeCount : asset.points.length;
           assetStatus.textContent = 'Draco-derived orbital field · ' + state.fieldPoints.length +
-            ' samples from ' + total + ' mesh-node transforms · dual 27-node emergent-phasal Shramm constellations active.';
+            ' samples from ' + total + ' mesh-node transforms · dual 27-node emergent-phasal Schramm constellations active.';
         })
         .catch(() => {
           state.fallback = true;
-          assetStatus.textContent = 'Procedural radial pathfield active · dual 27-node emergent-phasal Shramm constellations (S₀ ↔ Pᵢ) ready · drop any .glb/.gltf to spawn 3D mesh.';
+          assetStatus.textContent = 'Procedural radial pathfield active · dual 27-node emergent-phasal Schramm constellations (S₀ ↔ Pᵢ) ready · drop any .glb/.gltf to spawn 3D mesh.';
         });
 
       window.DarkTetraGame = Object.freeze({
